@@ -119,8 +119,20 @@ export function makeAudio(musicEnabled=true, muted=false) {
     if(!audio||muted)return;
     const start=audio.currentTime;
     if(kind==='patriot'){
-      [67,72,76,79,84].forEach((tone,i)=>pluck(tone,start+.048*i,.28,.080,master,'sine'));
-      [55,62,67].forEach(tone=>pluck(tone,start+.18,.34,.035,master,'triangle'));
+      const brass=audio.createPeriodicWave(new Float32Array(7),new Float32Array([0,1,.65,.48,.32,.17,.09]));
+      for(const [offset,pitch,length] of [[0,67,.13],[.16,72,.14],[.34,76,.24],[.65,74,.16],[.88,79,.26],[1.2,84,.8]]){
+        const horn=audio.createOscillator(),env=audio.createGain();
+        const when=start+offset;
+        horn.setPeriodicWave(brass);
+        horn.frequency.setValueAtTime(toHz(pitch),when);
+        env.gain.setValueAtTime(0,when);
+        env.gain.linearRampToValueAtTime(.16,when+.035);
+        env.gain.linearRampToValueAtTime(.11,when+length*.7);
+        env.gain.linearRampToValueAtTime(0,when+length);
+        horn.connect(env);env.connect(master);
+        horn.start(when);horn.stop(when+length);
+        horn.onended=()=>{horn.disconnect();env.disconnect();};
+      }
       return;
     }
     const tones=kind==='dag'?[55,49]:kind==='win'?[67,72,76,79]:[69,74,81];
