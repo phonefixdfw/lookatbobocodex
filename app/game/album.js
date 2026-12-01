@@ -12,7 +12,8 @@ function openAlbum(){
 
 export function snapshot(world){
   const photo=document.createElement('canvas');
-  const scale=Math.min(1,720/Math.max(world.width,world.height));
+  const landscape=world.width>=world.height;
+  const scale=Math.min(1,(landscape?400:300)/world.width,(landscape?300:400)/world.height);
   photo.width=Math.max(1,Math.round(world.width*scale));
   photo.height=Math.max(1,Math.round(world.height*scale));
   photo.getContext('2d').drawImage(world,0,0,photo.width,photo.height);

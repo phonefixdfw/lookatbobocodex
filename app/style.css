@@ -170,3 +170,9 @@ kbd { display: inline-block; padding: .14em .39em; margin-right: .23em; border-r
 .photo-grid figure { margin:0; }
 .photo-grid img { display:block; width:100%; border-radius:6px; }
 .photo-grid figcaption { margin-top:5px; font-size:.83rem; }
+
+.photo-grid figure button { display:block; width:100%; padding:0; border:0; background:transparent; border-radius:6px; cursor:zoom-in; }
+.photo-viewer { width:min(96vw,426px); max-height:96dvh; padding:12px; }
+.photo-viewer img { display:block; width:100%; height:auto; max-height:min(300px,calc(94dvh - 76px)); object-fit:contain; margin-top:8px; }
+.photo-viewer.portrait { width:min(96vw,326px); }
+.photo-viewer.portrait img { max-height:min(400px,calc(94dvh - 76px)); }
