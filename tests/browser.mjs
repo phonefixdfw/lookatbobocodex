@@ -313,6 +313,12 @@ try {
   await bonusWin.getByRole('heading',{name:BREEZE_WIN,exact:true}).waitFor();
   await bonusWin.getByText('MAGA Bobo · +3 points').waitFor();
   await screenshot(bonusWin,'patriot-win');
+  await bonusWin.getByRole('button',{name:'Photo album',exact:true}).click();
+  await bonusWin.waitForFunction(()=>document.querySelectorAll('.photo-grid img').length===8);
+  const winningPhoto=bonusWin.locator('.photo-grid img').first();
+  assert.match(await winningPhoto.getAttribute('alt'),/^MAGA Bobo/);
+  assert((await winningPhoto.evaluate(async img=>{await img.decode();return img.naturalWidth;}))>0);
+  await bonusWin.getByRole('button',{name:'Back',exact:true}).click();
   await bonusWin.evaluate(()=>{boboTest.config.test=true;});
   await bonusWin.getByRole('button',{name:'Best times'}).click();
   await bonusWin.getByText('Best times are unavailable in this browser session.').waitFor();
@@ -321,6 +327,9 @@ try {
   const fresh=await bonusWin.evaluate(()=>boboTest.read());
   assert.equal(fresh.mode,'playing');
   assert.equal(fresh.score,0);
+  await bonusWin.reload();
+  await bonusWin.getByRole('button',{name:'Photo album',exact:true}).click();
+  await bonusWin.waitForFunction(()=>document.querySelectorAll('.photo-grid img').length===8);
   await bonusWin.close();
   console.log('Natural Patriot final find earns three and plays the win sequence. Replay works directly and through Best times, including with storage blocked.');
 

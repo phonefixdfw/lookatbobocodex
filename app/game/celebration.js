@@ -23,7 +23,7 @@ export function makeCelebration(canvas,capture=false){
     delete canvas.dataset.effect;
   }
 
-  function play(kind){
+  function play(kind,photo){
     if(!ctx)return;
     clear();
     canvas.hidden=false;
@@ -68,6 +68,10 @@ export function makeCelebration(canvas,capture=false){
       ctx.globalAlpha=1;
     }
 
+    if(photo){
+      paint(0,true);
+      photo.getContext('2d').drawImage(canvas,0,0,photo.width,photo.height);
+    }
     if(capture||motion.matches){
       paint(0,true);
       if(!capture)clearTimer=setTimeout(clear,patriotic?1350:500);

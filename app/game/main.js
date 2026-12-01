@@ -1,3 +1,4 @@
+import {snapshot,savePhoto,recentPhotos} from './album.js';
 import { DRAW_CAP, WALK_SPEED, movePlayer } from './layout.js';
 import { BREEZE_WIN, GOAL, Run, options, formatTime, readTimes, saveTime } from './rules.js';
 import { makeScene } from './scene.js';
@@ -72,13 +73,54 @@ function actions(...buttons){
   wrapper.className='actions';wrapper.append(...buttons);
   return wrapper;
 }
+let pendingPhoto=Promise.resolve(),albumRevision=0,photoError=false;
+const photoUrls=[];
+function releasePhotos(){
+  albumRevision++;
+  for(const url of photoUrls)URL.revokeObjectURL(url);
+  photoUrls.length=0;
+}
+async function showAlbum(){
+  openPanel('album',"Bobo’s photo album");
+  const revision=albumRevision;
+  const grid=document.createElement('div');
+  grid.className='photo-grid';
+  body.append(grid);
+  const older=button('More photos',()=>load(lastKey));
+  const back=button('Back',closeMenu);
+  body.append(actions(older,back));
+  let lastKey;
+  async function load(before){
+    older.hidden=true;
+    try{
+      await pendingPhoto;
+      const {photos,more}=await recentPhotos(before);
+      if(revision!==albumRevision)return;
+      if(!before && photoError)grid.before(paragraph('This browser could not save your last photo.'));
+      if(!before && !photos.length)grid.before(paragraph('Find Bobo and shout to take your first photo.'));
+      for(const {blob,caption,key} of photos){
+        const figure=document.createElement('figure'),img=document.createElement('img');
+        const label=document.createElement('figcaption');
+        img.src=URL.createObjectURL(blob);photoUrls.push(img.src);
+        img.alt=caption;label.textContent=caption;
+        figure.append(img,label);grid.append(figure);lastKey=key;
+      }
+      older.hidden=!more;
+    }catch{
+      if(revision===albumRevision)grid.before(paragraph('Your browser could not open the photo album.'));
+    }
+  }
+  await load();
+}
 function openPanel(kind,title){
+  releasePhotos();
   panelKind=kind;
   el('panel-title').textContent=title;
   body.replaceChildren();
   if(!panel.open)panel.showModal();
 }
 function dismiss(){
+  releasePhotos();
   if(panel.open)panel.close();
   panelKind='';
 }
@@ -158,7 +200,7 @@ function pause(kind='pause'){
 function showPause(){
   openPanel('pause','Paused');
   body.append(paragraph('Bobo can wait.'),actions(
-    button('Resume',resume,true),button('Settings',showSettings),button('Main menu',goHome),
+    button('Resume',resume,true),button('Settings',showSettings),button('Photo album',showAlbum),button('Main menu',goHome),
   ));
 }
 function resume(){
@@ -227,8 +269,8 @@ function showInstall(){
 }
 function closeMenu(){
   if(panelKind==='pause')resume();
-  else if(panelKind==='settings'&&mode==='paused')showPause();
-  else if(panelKind==='scores'&&mode==='won')showWin();
+  else if((panelKind==='settings'||panelKind==='album')&&mode==='paused')showPause();
+  else if((panelKind==='scores'||panelKind==='album')&&mode==='won')showWin();
   else if(panelKind==='win')goHome();
   else dismiss();
 }
@@ -257,7 +299,7 @@ function showWin(){
   }
   const replay=button('Play again',start,true);
   body.append(paragraph('Bobo points '+GOAL+' / '+GOAL+' · '+formatTime(run.time,true)+' · '+run.dags+' DAG!'),
-    actions(replay,button('Best times',showScores),button('Main menu',goHome)));
+    actions(replay,button('Best times',showScores),button('Photo album',showAlbum),button('Main menu',goHome)));
   replay.focus();
 }
 function win(){
@@ -275,6 +317,7 @@ function shout(){
   scene.updatePose(run.elapsed);
   if(run.elapsed-lastShout<.43)return 'cooldown';
   lastShout=run.elapsed;
+  const foundSpot=run.spot;
   const result=run.shout(scene.hit(),scene.player);
   audio.speak('shout');
   if(query.touch){
@@ -290,7 +333,11 @@ function shout(){
   }else {
     const patriot=result==='patriot' || (result==='win' && run.patriot);
     audio.reward(patriot?'patriot':result);
-    celebration.play(patriot?'patriot':'found');
+    scene.render(run.elapsed);
+    const photo=snapshot(canvas);
+    celebration.play(patriot?'patriot':'found',photo);
+    const caption=(patriot?'MAGA Bobo':'Bobo')+' · '+foundSpot.id.replaceAll('-',' ');
+    pendingPhoto=pendingPhoto.then(()=>savePhoto(photo,caption)).then(()=>{photoError=false;},()=>{photoError=true;});
     notice(patriot?'MAGA Bobo! +3 points':'Bobo! +1',patriot?'prize':'');
     if(result==='win'){
       audio.speak('win');
@@ -353,6 +400,7 @@ if('serviceWorker' in navigator && !query.capture){
 }
 
 el('play').addEventListener('click',start);
+el('album').addEventListener('click',showAlbum);
 el('scores').addEventListener('click',showScores);
 el('install').addEventListener('click',showInstall);
 el('close-panel').addEventListener('click',closeMenu);
