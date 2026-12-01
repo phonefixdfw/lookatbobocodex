@@ -318,6 +318,7 @@ try {
   const winningPhoto=bonusWin.locator('.photo-grid img').first();
   assert.match(await winningPhoto.getAttribute('alt'),/^MAGA Bobo/);
   assert((await winningPhoto.evaluate(async img=>{await img.decode();return img.naturalWidth;}))>0);
+  assert(await winningPhoto.evaluate(img=>img.naturalWidth<=400 && img.naturalHeight<=300));
   await winningPhoto.click();
   assert.equal(await bonusWin.locator('#full-photo').getAttribute('src'),await winningPhoto.getAttribute('src'));
   assert((await bonusWin.locator('#full-photo').boundingBox()).width>(await winningPhoto.boundingBox()).width);

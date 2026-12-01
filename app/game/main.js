@@ -109,6 +109,7 @@ async function showAlbum(){
         enlarge.append(img);
         enlarge.addEventListener('click',()=>{
           el('photo-caption').textContent=caption;
+          el('photo-viewer').classList.toggle('portrait',img.naturalHeight>img.naturalWidth);
           el('full-photo').src=img.src;
           el('photo-viewer').showModal();
         });
