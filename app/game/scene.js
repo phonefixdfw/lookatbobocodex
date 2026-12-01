@@ -69,6 +69,7 @@ export function makeScene(canvas, config) {
     bobo.position.set(spot.x,spot.y,spot.z);
     decoy=other?getCat(other.pose,true):null;
     if(decoy){
+      delete decoy.userData.alibiAt;
       decoy.visible=true;
       decoy.position.set(other.x,other.y,other.z);
     }
