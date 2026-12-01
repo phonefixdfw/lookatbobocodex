@@ -327,6 +327,7 @@ function shout(){
   }
   if(result==='miss')notice('No cat in sight');
   else if(result==='dag'){
+    scene.decoy.userData.alibiAt=run.elapsed;
     audio.speak('dag');audio.reward('dag');
     notice('DAG! −1 point · +5 seconds','wrong');
   }else {

@@ -128,9 +128,19 @@ export function makeCat(materials,low,decoy=false,pose='sit',patriot=false) {
     root.rotation.y=Math.atan2(dx,dz);
     breathe.scale.y=1+Math.sin(t*3.4)*.026;
     const cycle=(t+(decoy?1.67:.61))%(decoy?4.91:4.13);
-    const blink=cycle<.16 ? Math.max(.08,Math.abs(cycle-.08)/.08) : 1;
+    let blink=cycle<.16 ? Math.max(.08,Math.abs(cycle-.08)/.08) : 1;
+    const age=t-root.userData.alibiAt;
+    if(decoy && Number.isFinite(age) && age>=0){
+      const turn=Math.min(1,age/.7);
+      const settle=Math.min(1,Math.max(0,(age-1.6)/.8));
+      head.rotation.y=.7*(1-turn)+.45*settle;
+      head.rotation.x=.12*settle;
+      blink=age<1.6?Math.min(1,Math.max(.04,Math.abs(age-1.05)/.22)):1-settle*.96;
+    }else{
+      head.rotation.y=0;
+      head.rotation.x=-.17+Math.sin(t*1.03)*.036;
+    }
     for(const eye of eyes.children)eye.scale.y=blink;
-    head.rotation.x=-.17+Math.sin(t*1.03)*.036;
   };
   return root;
 }
