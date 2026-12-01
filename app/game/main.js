@@ -103,7 +103,16 @@ async function showAlbum(){
         const label=document.createElement('figcaption');
         img.src=URL.createObjectURL(blob);photoUrls.push(img.src);
         img.alt=caption;label.textContent=caption;
-        figure.append(img,label);grid.append(figure);lastKey=key;
+        const enlarge=document.createElement('button');
+        enlarge.type='button';
+        enlarge.setAttribute('aria-label','Enlarge photo: '+caption);
+        enlarge.append(img);
+        enlarge.addEventListener('click',()=>{
+          el('photo-caption').textContent=caption;
+          el('full-photo').src=img.src;
+          el('photo-viewer').showModal();
+        });
+        figure.append(enlarge,label);grid.append(figure);lastKey=key;
       }
       older.hidden=!more;
     }catch{
@@ -419,10 +428,12 @@ el('shout').addEventListener('pointerdown',event=>{
 el('shout').addEventListener('click',event=>{
   if(event.detail===0)shout(); // Keyboard and assistive technology activation.
 });
+el('photo-viewer').addEventListener('close',()=>el('full-photo').removeAttribute('src'));
 panel.addEventListener('cancel',event=>{event.preventDefault();closeMenu();});
 
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 window.addEventListener('keydown',event=>{
+  if(el('photo-viewer').open)return;
   const {code}=event;
   if(mode==='playing'){
     if(movement.has(code)){event.preventDefault();keys.add(code);}
