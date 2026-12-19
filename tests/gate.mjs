@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { DRAW_CAP, START, canStand, decoySpots, doors, playerSpawns, rooms, roomAt, roomLinks, spots, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
-import { BREEZE_WIN, DAG_SECONDS, EXPERT_LEADERBOARD, EXPERT_ROUND_SECONDS, GOAL, LEADERBOARD, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
+import { BREEZE_WIN, DAG_SECONDS, EXPERT_LEADERBOARD, EXPERT_ROUND_SECONDS, GOAL, LEADERBOARD, MISS_SECONDS, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
 import { navigation } from './navigation.mjs';
 
 const fault=process.argv[2];
@@ -15,6 +15,7 @@ assert.equal(GOAL,10);
 assert.equal(BREEZE_WIN,'your did it! you wind');
 assert.equal(ROUND_SECONDS,90);
 assert.equal(EXPERT_ROUND_SECONDS,45);
+assert.equal(MISS_SECONDS,1);
 assert.equal(options('?mode=expert',false,5).mode,'expert');
 
 const run=new Run(capture);
@@ -26,16 +27,19 @@ function shout(scoring,target){
 assert.equal(shout(run,'decoy'),'dag');
 assert.equal(run.score,-1,'wrong cat must cost one point');
 assert.equal(run.dags,1);
-assert.equal(run.time,85);
+assert.equal(run.misses,1);
+assert.equal(run.time,84);
 run.tick(12.25);
-assert.equal(run.time,72.75);
+assert.equal(run.time,71.75);
 const first=run.spot.id;
 assert.equal(run.shout(null),'miss');
+assert.equal(run.misses,2);
 assert.equal(run.spot.id,first);
+assert.equal(run.time,70.75);
 while(!run.won)run.shout('bobo');
 assert.equal(run.found,11);
 assert.equal(run.shout('decoy'),'ended');
-assert.equal(run.time,72.75);
+assert.equal(run.time,70.75);
 const timeout=new Run(capture);
 timeout.tick(89.5);
 assert.equal(timeout.remaining,.5);
@@ -68,7 +72,7 @@ const fakeStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.se
 storage.set(LEADERBOARD,'["bad",null]');
 assert.deepEqual(readTimes(fakeStorage),[]);
 for(let i=0;i<12;i++){run.elapsed=i;saveTime(fakeStorage,run);}
-assert.deepEqual(readTimes(fakeStorage).map(entry=>entry.time),Array.from({length:10},(_,i)=>ROUND_SECONDS-DAG_SECONDS-i));
+assert.deepEqual(readTimes(fakeStorage).map(entry=>entry.time),Array.from({length:10},(_,i)=>ROUND_SECONDS-DAG_SECONDS-2*MISS_SECONDS-i));
 const expertStorage=new Map();
 const expertFake={getItem:key=>expertStorage.get(key),setItem:(key,value)=>expertStorage.set(key,value)};
 expert.elapsed=10;expert.lost=false;saveTime(expertFake,expert);

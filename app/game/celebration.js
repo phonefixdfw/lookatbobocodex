@@ -74,6 +74,31 @@ export function makeCelebration(canvas,capture=false){
     ctx.restore();
   }
 
+  function drawMoney(x,y,size,rotation,alpha){
+    ctx.save();
+    ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=alpha;
+    const width=size*1.42,height=size*.76;
+    ctx.fillStyle='#2f8954';ctx.strokeStyle='#d7f0b5';ctx.lineWidth=Math.max(1,size*.06);
+    ctx.beginPath();ctx.rect(-width/2,-height/2,width,height);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#d7f0b5';ctx.font=`700 ${Math.max(10,size*.56)}px Georgia, serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',0,size*.02);
+    ctx.restore();
+  }
+
+  function drawPizza(x,y,size,rotation,alpha){
+    ctx.save();
+    ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=alpha;
+    ctx.fillStyle='#b96535';
+    ctx.beginPath();ctx.moveTo(0,-size*.82);ctx.lineTo(size*.66,size*.44);ctx.lineTo(-size*.66,size*.44);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#f3c85e';
+    ctx.beginPath();ctx.moveTo(0,-size*.68);ctx.lineTo(size*.52,size*.32);ctx.lineTo(-size*.52,size*.32);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#c65338';
+    for(const [px,py] of [[-.22,.03],[.21,.17],[.05,-.29]]){ctx.beginPath();ctx.arc(size*px,size*py,size*.095,0,Math.PI*2);ctx.fill();}
+    ctx.strokeStyle='#e7a24d';ctx.lineWidth=Math.max(2,size*.16);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-size*.53,size*.39);ctx.lineTo(size*.53,size*.39);ctx.stroke();
+    ctx.restore();
+  }
+
   function playLoss(){
     if(!ctx)return;
     clear();canvas.hidden=false;canvas.dataset.effect='lose';
@@ -94,6 +119,37 @@ export function makeCelebration(canvas,capture=false){
         const x=head.x*width+Math.sin(seconds*1.8+head.phase)*head.sway;
         const rotation=head.rotation+Math.sin(seconds*1.3+head.phase)*.12+seconds*head.spin;
         drawLaughingBobo(x,y,head.size,rotation,.78);
+      }
+      ctx.globalAlpha=1;
+    }
+    if(capture||motion.matches){paint(0,true);return;}
+    const start=performance.now();
+    function step(now){paint(now-start,false);frame=requestAnimationFrame(step);}
+    frame=requestAnimationFrame(step);
+  }
+
+  function playWin(){
+    if(!ctx)return;
+    clear();canvas.hidden=false;canvas.dataset.effect='win';
+    const {width,height}=canvas.getBoundingClientRect();
+    const ratio=Math.min(devicePixelRatio,1.5);
+    canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const rng=random((capture?1:++sequence)*0x9b0b);
+    const treats=Array.from({length:42},(_,index)=>({
+      kind:index%2?'pizza':'money',x:.03+rng()*.94,start:-rng()*height*1.15,
+      size:18+rng()*25,speed:55+rng()*125,sway:8+rng()*25,phase:rng()*Math.PI*2,
+      rotation:(rng()-.5)*.9,spin:(rng()-.5)*1.2,
+    }));
+    function paint(elapsed,still){
+      ctx.clearRect(0,0,width,height);
+      const seconds=still?.62:elapsed/1000;
+      for(const treat of treats){
+        const y=still?height*(.06+treat.x*.86):((treat.start+seconds*treat.speed)%(height+treat.size*2))-treat.size;
+        const x=treat.x*width+Math.sin(seconds*1.5+treat.phase)*treat.sway;
+        const rotation=treat.rotation+Math.sin(seconds*1.2+treat.phase)*.14+seconds*treat.spin;
+        const draw=treat.kind==='pizza'?drawPizza:drawMoney;
+        draw(x,y,treat.size,rotation,.84);
       }
       ctx.globalAlpha=1;
     }
@@ -206,5 +262,5 @@ export function makeCelebration(canvas,capture=false){
     frame=requestAnimationFrame(step);
   }
 
-  return {play,playLoss,clear};
+  return {play,playLoss,playWin,clear};
 }

@@ -273,7 +273,7 @@ function showScores(){
       body.append(paragraph('No recorded runs yet.'));
     }
   }
-  if(storage)body.append(paragraph('Times are saved separately for each skill level. Each DAG! adds five seconds.'));
+  if(storage)body.append(paragraph('Times are saved separately for each skill level. A DAG! costs six seconds and every other miss costs one.'));
   const back=mode==='won'?button('Back to results',showWin):button('Done',dismiss,true);
   if(mode==='won'){
     body.append(actions(button('Play again',()=>start(),true),back));
@@ -368,11 +368,11 @@ function shout(){
   }
   if(result==='lost'){
     lose();
-  }else if(result==='miss')notice('No cat in sight');
+  }else if(result==='miss')notice('Miss · −1 second','wrong');
   else if(result==='dag'){
     scene.decoy.userData.alibiAt=run.elapsed;
     audio.speak('dag');audio.reward('dag');
-    notice('DAG! −1 point · +5 seconds','wrong');
+    notice('DAG! −1 point · +6 seconds','wrong');
   }else {
     const patriot=result==='patriot' || (result==='win' && run.patriot);
     audio.reward(patriot?'patriot':result);
@@ -385,6 +385,7 @@ function shout(){
     notice(patriot?'MAGA Bobo! +3 points':'Bobo! +1',patriot?'prize':'');
     if(result==='win'){
       audio.speak('win');
+      celebration.playWin();
       win();
     }else{
       scene.respawn(run);
@@ -551,7 +552,7 @@ if(query.test && scene){
   window.boboTest={
     config:query,start,shout,pause,resume,
     costume:()=>scene.bobo?.getObjectByName('Patriot Bobo accessories')?.children.map(object=>object.name)??[],
-    read:()=>({mode,spot:run?.spot,decoy:run?.decoySpot,patriot:run?.patriot,score:run?.score,dags:run?.dags,time:run?.time,
+    read:()=>({mode,spot:run?.spot,decoy:run?.decoySpot,patriot:run?.patriot,score:run?.score,dags:run?.dags,misses:run?.misses,time:run?.time,
       elapsed:run?.elapsed,spent:run?.spent,remaining:run?.remaining,roundSeconds:run?.roundSeconds,skill:run?.mode,lost:run?.lost,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
       bobo:scene.bobo?.position.toArray(), hit:scene.hit()}),
     tick(seconds){if(mode==='playing'){run.tick(seconds);if(run.lost)lose();else{audio.setProgress(run.spent,run.roundSeconds);scene.sync(run);scene.render(run.elapsed);}}},

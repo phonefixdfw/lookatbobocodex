@@ -6,6 +6,7 @@ export const EXPERT_ROUND_SECONDS = 45;
 export const BREEZE_WIN = 'your did it! you wind';
 export const LOSER_LOSE = 'loser!';
 export const DAG_SECONDS = 5;
+export const MISS_SECONDS = 1;
 export const PATRIOT_CHANCE = .40;
 export const LEADERBOARD = 'look-at-bobo.times.standard.v3';
 export const EXPERT_LEADERBOARD = 'look-at-bobo.times.expert.v3';
@@ -82,6 +83,7 @@ export class Run {
     this.vacuumAt = config.roomba && this.rng() < .35 ? 3+Math.floor(this.rng()*5) : 0;
     this.score = 0;
     this.dags = 0;
+    this.misses = 0;
     this.found = 0;
     this.elapsed = 0;
     this.won = false;
@@ -118,11 +120,16 @@ export class Run {
     if (target === 'decoy') {
       this.score--;
       this.dags++;
+      this.misses++;
       this.checkDeadline();
       if(this.lost)return 'lost';
       return 'dag';
     }
-    if (target !== 'bobo') return 'miss';
+    if (target !== 'bobo') {
+      this.misses++;
+      this.checkDeadline();
+      return this.lost ? 'lost' : 'miss';
+    }
     const patriot = this.patriot;
     this.score += patriot ? 3 : 1;
     this.found++;
@@ -133,7 +140,7 @@ export class Run {
   checkDeadline(){
     if(this.spent>=this.roundSeconds)this.lost=true;
   }
-  get spent(){return this.elapsed+this.dags*DAG_SECONDS;}
+  get spent(){return this.elapsed+this.dags*DAG_SECONDS+this.misses*MISS_SECONDS;}
   get remaining(){return Math.max(0,this.roundSeconds-this.spent);}
   get time(){return this.remaining;}
 }

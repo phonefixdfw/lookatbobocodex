@@ -240,7 +240,7 @@ try {
   assert.equal(dag.score,-1);
   assert.equal(dag.pose.x,first.pose.x,'wrong cat should leave the player in place');
   assert.equal(dag.pose.z,first.pose.z);
-  assert.equal(await page.evaluate(()=>boboTest.read().time),ROUND_SECONDS-5.5);
+  assert.equal(await page.evaluate(()=>boboTest.read().time),ROUND_SECONDS-7.5);
   const visit=[];
   for(let i=0;i<13;i++){
     await page.evaluate(()=>boboTest.tick(.6));
@@ -269,6 +269,7 @@ try {
   assert.equal(visit[1],special.lap.id);
   assert.notEqual(visit[0],special.lap.id);
   await page.getByRole('heading',{name:BREEZE_WIN,exact:true}).waitFor();
+  assert.equal(await page.locator('#fireworks').getAttribute('data-effect'),'win');
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),LEADERBOARD),null);
   await screenshot(page,'win');
   await page.evaluate(()=>{document.documentElement.dataset.replayTest='same-document';});
@@ -308,7 +309,7 @@ try {
       const after=await bonusWin.evaluate(()=>boboTest.read());
       assert.equal(after.score-before.score,3);
       assert(after.audio.events.includes('effect:patriot')&&after.audio.events.includes('win'));
-      assert.equal(await bonusWin.locator('#fireworks').getAttribute('data-effect'),'patriot');
+      assert.equal(await bonusWin.locator('#fireworks').getAttribute('data-effect'),'win');
     }
   }
   await bonusWin.getByRole('heading',{name:BREEZE_WIN,exact:true}).waitFor();
