@@ -68,7 +68,9 @@ function chair(b,x,z,w,d,swivel=0) {
   b.box(x+vx*.18,.665,z+vz*.18,.39,.35,.07,'#71836b', {ry:swivel});
 }
 
-export function makeApartment(scene, low) {
+export function makeApartment(scene, low, options={}) {
+  const omitted=new Set(options.omitFurniture??[]);
+  const realLamp=Boolean(options.realLamp);
   const atlas=apartmentAtlas(low);
   const shadow=canvas(64,64);
   const shadowCtx=shadow.getContext('2d');
@@ -143,6 +145,7 @@ export function makeApartment(scene, low) {
   bath.box((bathLeft+bathRight)/2,1.262,bathSouth-.088,bathWidth,.022,.047,'#899d8e');
 
   for(const [name, f] of Object.entries(furniture)){
+    if(omitted.has(name))continue;
     const {room,x,z,width:w,depth:d,height:h,kind}=f;
     const b=batches[room];
     shade(b,x,z,w,d);
@@ -311,6 +314,20 @@ export function makeApartment(scene, low) {
     }
   }
 
+  // Keep small gameplay-critical details when a hero prop is supplied by a
+  // GLB. The procedural sofa normally owns the heat pad and the media unit
+  // normally owns the screen, so both get a lightweight standalone fallback.
+  if(omitted.has('sofa')){
+    const pad=heatPad;
+    living.box(pad.x,.492,pad.z,.60,.026,.52,'#f5bd56',surface('linen'));
+    for(let i=0;i<5;i++)living.box(pad.x-.224+i*.112,.507,pad.z,.008,.002,.43,'#d79739');
+    living.line([pad.x+.29,.493,pad.z+.05],[pad.x+.53,.36,pad.z+.28],.014,ink);
+  }
+  if(omitted.has('media')){
+    living.box(television.x,.89,television.z,television.width,.83,.065,ink);
+    living.box(television.x,.56,television.z,.42,.08,.25,ink);
+  }
+
   for(const [room,opening] of Object.entries(frontWindows)){
     const [x,y,w,h]=opening;
     windowFrame(batches[room],x,y,.079,w,h,true);
@@ -340,7 +357,7 @@ export function makeApartment(scene, low) {
   artwork(hall,6.66,1.55,5.68,.44,.59,{flipped:true});
   artwork(bedroom,3.02,1.88,9.46,.48,.67,{flipped:true});
   artwork(bedroom,3.88,1.94,9.46,.52,.71,{flipped:true,alternate:true});
-  lamp(living,.49,.64,0,1.60);
+  if(!realLamp)lamp(living,.49,.64,0,1.60);
   lamp(bedroom,furniture.nightWest.x,9.24,.58,.40);
   lamp(bedroom,furniture.nightEast.x,9.25,.58,.40);
   plant(dining,6.92,.29,.15,.16,.22,low,.814);

@@ -5,7 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.png':'image/png','.wav':'audio/wav','.webmanifest':'application/manifest+json','.txt':'text/plain'};
+  '.png':'image/png','.wav':'audio/wav','.glb':'model/gltf-binary','.webmanifest':'application/manifest+json','.txt':'text/plain'};
 
 export function serve({port=0,dir='dist',basePath='/'}={}){
   const root=resolve(dir);

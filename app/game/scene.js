@@ -3,10 +3,12 @@ import { makeApartment } from './apartment.js';
 import { catMaterials, makeCat, makeOwner, makeVacuum, headY } from './characters.js';
 import { makeKart } from './kart.js';
 import { DRAW_CAP, EYE, heatPad, START, vacuumAt } from './layout.js';
+import { boundsOf, cloneModel, loadModelLibrary } from './models.js';
+import { addPatriotAccessories } from './patriot.js';
 
 const FOV=67;
 
-export function makeScene(canvas, config) {
+export async function makeScene(canvas, config) {
   const renderer=new T.WebGLRenderer({canvas,antialias:!config.low,alpha:false,powerPreference:config.low?'low-power':'default'});
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -50,12 +52,48 @@ export function makeScene(canvas, config) {
   const fill=new T.DirectionalLight('#c6d5df',.91);
   fill.position.set(5,3,7);
   scene.add(fill);
-  const {groups,city,materials}=makeApartment(scene,config.low);
+  // Automated captures retain the procedural baseline for deterministic
+  // regression tests. Normal play receives the vendored PBR GLBs.
+  const useModels=!config.low&&(config.models||(!config.test&&!config.capture));
+  const models=useModels?await loadModelLibrary():{};
+  const omitFurniture=[];
+  if(models.sofa)omitFurniture.push('sofa');
+  if(models.diningTable)omitFurniture.push('dining');
+  if(models.media)omitFurniture.push('media');
+  if(models.bed)omitFurniture.push('bed');
+  const {groups,city,materials}=makeApartment(scene,config.low,{omitFurniture,realLamp:Boolean(models.floorLamp)});
+
+  function placeFurniture(key,room,x,z,scale,rotation=0){
+    const template=models[key];
+    if(!template)return null;
+    const asset=cloneModel(template);
+    asset.scale.setScalar(scale);
+    asset.rotation.y=rotation;
+    asset.updateMatrixWorld(true);
+    const box=boundsOf(asset),center=box.getCenter(new T.Vector3());
+    asset.position.x+=x-center.x;
+    asset.position.z+=z-center.z;
+    asset.position.y-=box.min.y;
+    asset.name='GLTF '+key;
+    groups[room].add(asset);
+    return asset;
+  }
+
+  if(useModels){
+    placeFurniture('sofa','living',1.53,1.13,1.22);
+    placeFurniture('diningTable','dining',5.87,1.21,.72);
+    placeFurniture('media','living',1.79,4.29,1.06);
+    placeFurniture('bed','bedroom',1.58,8.30,1.05);
+    placeFurniture('floorLamp','living',.49,.64,.84);
+  }
   const bodyMaterials=catMaterials(config.low,materials.shadow);
   const owner=makeOwner(bodyMaterials,config.low);
   const vacuum=makeVacuum(bodyMaterials,config.low);
   const kart=makeKart();
-  const castMeshes=Object.values(groups).flatMap(group=>group.children.filter(mesh=>mesh.userData.surface!=='shadow'));
+  const castMeshes=[];
+  for(const group of Object.values(groups))group.traverse(object=>{
+    if(object.isMesh&&object.userData.surface!=='shadow')castMeshes.push(object);
+  });
   const bounds=Object.fromEntries(Object.entries(groups).map(([id,group])=>[id,new T.Box3().setFromObject(group)]));
   for(const group of [...Object.values(groups),city]){
     group.children.forEach(mesh=>{
@@ -83,10 +121,39 @@ export function makeScene(canvas, config) {
   let shadowTime=-Infinity;
   const player={...START,yaw:1.07,pitch:-.17};
 
+  function makeRealCat(template,patriot=false){
+    const root=new T.Group();
+    root.name='bobo';
+    const model=cloneModel(template);
+    const rig=new T.Group();
+    const scale=.34;
+    rig.scale.setScalar(scale);
+    rig.add(model);
+    root.add(rig);
+    rig.updateMatrixWorld(true);
+    const box=boundsOf(rig);
+    root.userData.gltfBottomOffset=-box.min.y;
+    root.userData.focus=new T.Vector3(0,.17,.24);
+    root.userData.forward=new T.Vector3(0,0,1);
+    root.userData.renderModel=rig;
+    root.traverse(object=>{
+      if(object.isMesh)object.userData.aimTarget='bobo';
+    });
+    if(patriot)addPatriotAccessories(root,bodyMaterials,config.low,.35);
+    root.userData.animate=(time,x,z)=>{
+      const dx=x-root.position.x,dz=z-root.position.z;
+      root.rotation.y=Math.atan2(dx,dz);
+      rig.scale.set(scale,scale*(1+Math.sin(time*2.1)*.012),scale);
+    };
+    return root;
+  }
+
   function getCat(pose, isDecoy=false, patriot=false){
     const key=JSON.stringify([pose,isDecoy,patriot]);
     if(!cats.has(key)){
-      const cat=makeCat(bodyMaterials,config.low,isDecoy,pose,patriot);
+      const cat=!isDecoy&&models.cat
+        ?makeRealCat(models.cat,patriot)
+        :makeCat(bodyMaterials,config.low,isDecoy,pose,patriot);
       setupActorShadows(cat);
       cats.set(key,cat);
       cat.visible=false;
@@ -103,7 +170,7 @@ export function makeScene(canvas, config) {
     isPatriot=patriot;
     bobo=getCat(spot.pose,false,patriot);
     bobo.visible=true;
-    bobo.position.set(spot.x,spot.y,spot.z);
+    bobo.position.set(spot.x,spot.y+(bobo.userData.gltfBottomOffset??0),spot.z);
     decoy=other?getCat(other.pose,true):null;
     if(decoy){
       delete decoy.userData.alibiAt;
@@ -144,7 +211,7 @@ export function makeScene(canvas, config) {
       const position=vacuumAt(run.elapsed,run.phase);
       vacuum.position.set(position.x,0,position.z);
       vacuum.rotation.y=position.yaw;
-      if(run.spot.moving)bobo.position.set(position.x,run.spot.y+.009,position.z);
+      if(run.spot.moving)bobo.position.set(position.x,run.spot.y+(bobo.userData.gltfBottomOffset??.009),position.z);
     }
   }
 
@@ -230,7 +297,7 @@ export function makeScene(canvas, config) {
     if(!cats[0])return null;
     hitRay.far=cats[0].distance-.002;
     if(hitRay.intersectObjects(owner.visible?[...castMeshes,...owner.children]:castMeshes,false).length)return null;
-    return cats[0].object.name;
+    return cats[0].object.userData.aimTarget??cats[0].object.name;
   }
 
   function aim(x,y,z){
@@ -243,6 +310,9 @@ export function makeScene(canvas, config) {
   function catTarget(which='bobo'){
     const cat=which==='decoy'?decoy:bobo;
     if(!cat)return null;
+    if(cat.userData.focus){
+      return cat.localToWorld(cat.userData.focus.clone()).clone();
+    }
     const head=cat.children[0].children.find(child=>child.isGroup);
     center.copy(head.position).add(new T.Vector3(0,-.01,.102));
     return cat.localToWorld(center).clone();
@@ -256,11 +326,17 @@ export function makeScene(canvas, config) {
     cat.updateMatrixWorld(true);
     const goal=catTarget(which);
     const ideal = target.set(x-cat.position.x,0,z-cat.position.z).normalize();
-    const facing = forward.set(0,0,1).applyQuaternion(cat.quaternion).dot(ideal);
-    const head=cat.children[0].children.find(child=>child.isGroup);
+    const facing = (cat.userData.forward??forward.set(0,0,1)).clone().applyQuaternion(cat.quaternion).dot(ideal);
     const points=[];
-    for(const yy of [-.055,0,.055])for(const xx of [-.065,0,.065]){
-      points.push(head.localToWorld(new T.Vector3(xx,yy,.063)));
+    if(cat.userData.focus){
+      for(const yy of [-.035,0,.035])for(const xx of [-.045,0,.045]){
+        points.push(cat.localToWorld(cat.userData.focus.clone().add(new T.Vector3(xx,yy,0))));
+      }
+    }else{
+      const head=cat.children[0].children.find(child=>child.isGroup);
+      for(const yy of [-.055,0,.055])for(const xx of [-.065,0,.065]){
+        points.push(head.localToWorld(new T.Vector3(xx,yy,.063)));
+      }
     }
     let visible=0;
     for(const p of points){

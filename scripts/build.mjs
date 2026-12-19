@@ -8,10 +8,11 @@ const output=path('dist');
 await rm(output,{recursive:true,force:true});
 await cp(path('app'),output,{recursive:true});
 await mkdir(path('dist/vendor/addons/utils'),{recursive:true});
+await mkdir(path('dist/vendor/addons/loaders'),{recursive:true});
 for(const file of ['three.module.js','three.core.js']){
   await cp(path('node_modules/three/build/'+file),path('dist/vendor/'+file));
 }
-for(const file of ['utils/BufferGeometryUtils.js','geometries/RoundedBoxGeometry.js']){
+for(const file of ['utils/BufferGeometryUtils.js','geometries/RoundedBoxGeometry.js','loaders/GLTFLoader.js']){
   await cp(path('node_modules/three/examples/jsm/'+file),path('dist/vendor/addons/'+file));
 }
 await cp(path('node_modules/three/LICENSE'),path('dist/vendor/LICENSE'));

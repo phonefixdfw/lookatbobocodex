@@ -19,6 +19,7 @@ if(release){
 const panel=el('panel'), body=el('panel-body'), status=el('status'), reticle=el('reticle');
 const coarse=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>1;
 const query=options(location.search,coarse,crypto.getRandomValues(new Uint32Array(1))[0]);
+query.models=new URLSearchParams(location.search).get('models')==='on';
 const manualClock=query.capture || (query.test && new URLSearchParams(location.search).get('clock')==='manual');
 const seedOverride=new URLSearchParams(location.search).has('seed') || query.capture || query.test;
 const prefs={volume:.65,voice:true,music:query.music,sensitivity:1};
@@ -44,7 +45,7 @@ function drawHome(){
 }
 
 try{
-  scene=makeScene(canvas,query);
+  scene=await makeScene(canvas,query);
   drawHome();
 }catch(error){
   console.error(error);
