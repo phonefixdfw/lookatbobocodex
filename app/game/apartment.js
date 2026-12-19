@@ -165,9 +165,10 @@ export function makeApartment(scene, low, options={}) {
         b.cushion(x-.94,.669,z-.115,.43,.41,.18,'#b47762',surface('linen',{rz:.18,rx:-.22}));
         b.cushion(x+.92,.672,z-.12,.45,.43,.17,'#6e7a65',surface('quilt',{rz:-.20,rx:-.20}));
         const pad=heatPad;
-        b.box(pad.x,.492,pad.z,.60,.026,.52,'#f5bd56',surface('linen'));
-        for(let i=0;i<5;i++)b.box(pad.x-.224+i*.112,.507,pad.z,.008,.002,.43,'#d79739');
-        b.line([pad.x+.29,.493,pad.z+.05],[pad.x+.53,.36,pad.z+.28],.014,ink);
+        b.cushion(pad.x,pad.y-.055,pad.z,.88,.11,.62,'#f3d36e',surface('linen'));
+        b.cushion(pad.x,pad.y+.005,pad.z,.78,.018,.52,'#f8df8b',surface('linen'));
+        for(let i=0;i<5;i++)b.box(pad.x-.29+i*.145,pad.y+.017,pad.z,.009,.003,.47,'#d4af43');
+        b.line([pad.x+.40,pad.y-.005,pad.z+.05],[pad.x+.62,pad.y-.12,pad.z+.28],.014,ink);
         break;
       }
       case 'coffee':
@@ -185,7 +186,7 @@ export function makeApartment(scene, low, options={}) {
         break;
       case 'lounge': {
         const sideways=room==='living';
-        const yaw=sideways?Math.PI/2:room==='bedroom'?0:Math.PI;
+        const yaw=sideways?Math.PI/2:room==='bedroom'?(name==='deskChair'?Math.PI/2:0):Math.PI;
         const across=sideways?d:w, depth=sideways?w:d;
         const sin=Math.sin(yaw), cos=Math.cos(yaw);
         fourLegs(b,x,z,w,d,.44);
@@ -330,9 +331,10 @@ export function makeApartment(scene, low, options={}) {
   // normally owns the screen, so both get a lightweight standalone fallback.
   if(omitted.has('sofa')){
     const pad=heatPad;
-    living.box(pad.x,.492,pad.z,.60,.026,.52,'#f5bd56',surface('linen'));
-    for(let i=0;i<5;i++)living.box(pad.x-.224+i*.112,.507,pad.z,.008,.002,.43,'#d79739');
-    living.line([pad.x+.29,.493,pad.z+.05],[pad.x+.53,.36,pad.z+.28],.014,ink);
+    living.cushion(pad.x,pad.y-.055,pad.z,.88,.11,.62,'#f3d36e',surface('linen'));
+    living.cushion(pad.x,pad.y+.005,pad.z,.78,.018,.52,'#f8df8b',surface('linen'));
+    for(let i=0;i<5;i++)living.box(pad.x-.29+i*.145,pad.y+.017,pad.z,.009,.003,.47,'#d4af43');
+    living.line([pad.x+.40,pad.y-.005,pad.z+.05],[pad.x+.62,pad.y-.12,pad.z+.28],.014,ink);
   }
   if(omitted.has('media')){
     living.box(television.x,.89,television.z,television.width,.83,.065,ink);
@@ -368,7 +370,7 @@ export function makeApartment(scene, low, options={}) {
   artwork(hall,6.66,1.55,5.68,.44,.59,{flipped:true});
   artwork(bedroom,3.02,1.88,9.46,.48,.67,{flipped:true});
   artwork(bedroom,3.88,1.94,9.46,.52,.71,{flipped:true,alternate:true});
-  if(!realLamp)lamp(living,.49,.64,0,1.60);
+  if(!realLamp)lamp(living,.28,.47,0,1.60);
   lamp(bedroom,furniture.nightWest.x,9.24,.58,.40);
   lamp(bedroom,furniture.nightEast.x,9.25,.58,.40);
   plant(dining,6.92,.29,.15,.16,.22,low,.814);
@@ -414,7 +416,7 @@ export function makeApartment(scene, low, options={}) {
     light.position.set(x,y,z);
     scene.add(light);
   };
-  lampLight(.49,1.52,.64,.48,4.5);
+  lampLight(.28,1.52,.47,.48,4.5);
   lampLight(.33,1.18,9.24,.25,2.6);
   lampLight(2.81,1.18,9.25,.25,2.6);
   lampLight(8.77,2.62,2.20,.20,3.1);

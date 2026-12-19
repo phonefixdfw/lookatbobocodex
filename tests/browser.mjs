@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { chromium, devices } from 'playwright';
 import { decoySpots, DRAW_CAP, EYE, rooms, START, spots, special, television, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
-import { LEADERBOARD, BREEZE_WIN } from '../app/game/rules.js';
+import { LEADERBOARD, BREEZE_WIN, ROUND_SECONDS } from '../app/game/rules.js';
 import { serve } from '../scripts/serve.mjs';
 import { navigation } from './navigation.mjs';
 
@@ -115,6 +115,7 @@ try {
   assert.equal(playing,digest(await screenshot(same)),'play frames must be byte-identical');
   const capture=await page.evaluate(()=>boboTest.read());
   assert.equal(capture.elapsed,0);
+  assert.equal(capture.remaining,ROUND_SECONDS);
   assert(capture.metrics.calls>0&&capture.metrics.calls<=DRAW_CAP);
   assert(capture.metrics.visibleRooms.length<8,'culling failed');
   assert.match(await page.locator('#stamp').textContent(),/seed 11/);
@@ -239,7 +240,7 @@ try {
   assert.equal(dag.score,-1);
   assert.equal(dag.pose.x,first.pose.x,'wrong cat should leave the player in place');
   assert.equal(dag.pose.z,first.pose.z);
-  assert.equal(await page.evaluate(()=>boboTest.read().time),5.5);
+  assert.equal(await page.evaluate(()=>boboTest.read().time),ROUND_SECONDS-5.5);
   const visit=[];
   for(let i=0;i<13;i++){
     await page.evaluate(()=>boboTest.tick(.6));
@@ -443,7 +444,7 @@ try {
     };
   });
   await start(audio);
-  await audio.waitForFunction(()=>boboTest.read().audio.loaded.length===4,null,{timeout:7000});
+  await audio.waitForFunction(()=>boboTest.read().audio.loaded.length===5,null,{timeout:7000});
   const audible=()=>audio.waitForFunction(()=>window.audioRms?.()>.04,null,{timeout:7000});
   await audible();
   await audio.keyboard.press('KeyP');
@@ -470,7 +471,17 @@ try {
   const spoken=await audio.evaluate(()=>boboTest.read().audio.events);
   assert(spoken.includes('midi')&&spoken.includes('shout')&&spoken.includes('dag')&&spoken.includes('effect:dag'));
   await audio.close();
-  console.log('Four recorded lines decoded. Measured audible bardcore at startup and after re-enabling it, and silence when paused or disabled. Shout and DAG! passed.');
+  console.log('Five recorded lines decoded. Measured audible bardcore at startup and after re-enabling it, and silence when paused or disabled. Shout and DAG! passed.');
+
+  const loss=await pageFor('?test=on&clock=manual&seed=11&lap=off&patriot=off&roomba=off&music=off',desktop);
+  await start(loss);
+  await loss.evaluate(seconds=>boboTest.tick(seconds),ROUND_SECONDS);
+  await loss.getByRole('heading',{name:'LOSER!',exact:true}).waitFor();
+  assert.equal(await loss.locator('#fireworks').getAttribute('data-effect'),'lose');
+  assert.equal(await loss.evaluate(()=>boboTest.read().mode),'lost');
+  assert((await loss.evaluate(()=>boboTest.read().audio.events)).includes('loser'));
+  await loss.close();
+  console.log('Countdown timeout, loser voice, and laughing Bobo loss effect passed.');
 
   const subsite=await serve({basePath:'/lookatbobocodex/'});
   try{

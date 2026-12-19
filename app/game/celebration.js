@@ -52,6 +52,57 @@ export function makeCelebration(canvas,capture=false){
     ctx.shadowBlur=0;
   }
 
+  function drawLaughingBobo(x,y,size,rotation,alpha){
+    ctx.save();
+    ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=alpha;
+    ctx.fillStyle='#26252b';
+    ctx.beginPath();ctx.moveTo(-size*.58,-size*.36);ctx.lineTo(-size*.38,-size*1.02);ctx.lineTo(-size*.06,-size*.58);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(size*.58,-size*.36);ctx.lineTo(size*.38,-size*1.02);ctx.lineTo(size*.06,-size*.58);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#d98f93';
+    ctx.beginPath();ctx.moveTo(-size*.42,-size*.58);ctx.lineTo(-size*.35,-size*.87);ctx.lineTo(-size*.18,-size*.59);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(size*.42,-size*.58);ctx.lineTo(size*.35,-size*.87);ctx.lineTo(size*.18,-size*.59);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#26252b';ctx.beginPath();ctx.arc(0,0,size*.56,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f5eee1';ctx.beginPath();ctx.arc(-size*.19,-size*.04,size*.12,0,Math.PI*2);ctx.arc(size*.19,-size*.04,size*.12,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#c4d079';ctx.beginPath();ctx.arc(-size*.17,-size*.02,size*.052,0,Math.PI*2);ctx.arc(size*.17,-size*.02,size*.052,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d27c80';ctx.beginPath();ctx.arc(0,size*.14,size*.075,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f5eee1';ctx.beginPath();ctx.ellipse(0,size*.32,size*.25,size*.15,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#5b3438';ctx.beginPath();ctx.ellipse(0,size*.32,size*.16,size*.08,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#f5eee1';ctx.lineWidth=Math.max(1,size*.025);ctx.lineCap='round';
+    for(const side of [-1,1])for(let whisker=0;whisker<2;whisker++){
+      ctx.beginPath();ctx.moveTo(side*size*.42,size*(.13+whisker*.07));ctx.lineTo(side*size*(.82+whisker*.05),size*(.08+whisker*.12));ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function playLoss(){
+    if(!ctx)return;
+    clear();canvas.hidden=false;canvas.dataset.effect='lose';
+    const {width,height}=canvas.getBoundingClientRect();
+    const ratio=Math.min(devicePixelRatio,1.5);
+    canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const rng=random((capture?1:++sequence)*0x7b0b);
+    const heads=Array.from({length:34},()=>({
+      x:rng(),start:-rng()*height*.9,size:18+rng()*34,speed:45+rng()*110,
+      sway:8+rng()*24,phase:rng()*Math.PI*2,rotation:(rng()-.5)*.9,spin:(rng()-.5)*.9,
+    }));
+    function paint(elapsed,still){
+      ctx.clearRect(0,0,width,height);
+      const seconds=still?.46:elapsed/1000;
+      for(const head of heads){
+        const y=still?height*(.18+(head.x*.64)) : ((head.start+seconds*head.speed)%(height+head.size*2))-head.size;
+        const x=head.x*width+Math.sin(seconds*1.8+head.phase)*head.sway;
+        const rotation=head.rotation+Math.sin(seconds*1.3+head.phase)*.12+seconds*head.spin;
+        drawLaughingBobo(x,y,head.size,rotation,.78);
+      }
+      ctx.globalAlpha=1;
+    }
+    if(capture||motion.matches){paint(0,true);return;}
+    const start=performance.now();
+    function step(now){paint(now-start,false);frame=requestAnimationFrame(step);}
+    frame=requestAnimationFrame(step);
+  }
+
   function play(kind,photo){
     if(!ctx)return;
     clear();
@@ -155,5 +206,5 @@ export function makeCelebration(canvas,capture=false){
     frame=requestAnimationFrame(step);
   }
 
-  return {play,clear};
+  return {play,playLoss,clear};
 }

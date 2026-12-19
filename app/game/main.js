@@ -1,6 +1,6 @@
 import {snapshot,savePhoto,recentPhotos} from './album.js';
 import { DRAW_CAP, WALK_SPEED, movePlayer } from './layout.js';
-import { BREEZE_WIN, GOAL, Run, options, formatTime, readTimes, saveTime } from './rules.js';
+import { BREEZE_WIN, GOAL, LOSER_LOSE, Run, options, formatTime, readTimes, saveTime } from './rules.js';
 import { makeScene } from './scene.js';
 import { makeAudio } from './audio.js';
 import { makeCelebration } from './celebration.js';
@@ -55,7 +55,7 @@ try{
 }
 
 function updateAudio(){
-  audio.setProgress(run?.elapsed??0);
+  audio.setProgress(run?.spent??0);
   audio.settings({ ...prefs, volume:sound?prefs.volume:0, active:mode==='playing' });
 }
 
@@ -203,6 +203,7 @@ function pause(kind='pause'){
   if(mode!=='playing')return;
   celebration.clear();
   advanceClock(performance.now());
+  if(run.lost){lose();return;}
   mode='paused';
   clearInput();
   unlockPointer();
@@ -257,7 +258,7 @@ function showScores(){
     const list=document.createElement('ol');list.className='records';
     for(const entry of saved){
       const item=document.createElement('li'), details=document.createElement('span');
-      item.textContent=formatTime(entry.time,true);
+      item.textContent=formatTime(entry.time,true)+' left';
       details.textContent=(entry.dags??0)+' DAG!';
       item.append(details);list.append(item);
     }
@@ -284,7 +285,7 @@ function closeMenu(){
   if(panelKind==='pause')resume();
   else if((panelKind==='settings'||panelKind==='album')&&mode==='paused')showPause();
   else if((panelKind==='scores'||panelKind==='album')&&mode==='won')showWin();
-  else if(panelKind==='win')goHome();
+  else if(panelKind==='win'||panelKind==='loss')goHome();
   else dismiss();
 }
 
@@ -293,7 +294,9 @@ function updateHud(){
   const score=el('points');
   score.firstChild.textContent=Math.min(run.score,GOAL)+' ';
   [...el('ticks').children].forEach((tick,i)=>tick.classList.toggle('active',i<run.score));
-  el('timer').textContent=formatTime(run.time);
+  const timer=el('timer');
+  timer.textContent=formatTime(run.remaining);
+  timer.classList.toggle('urgent',run.remaining<=15);
   if(query.stamp){
     el('stamp').textContent='seed '+run.config.seed+' · '+scene.metrics.calls+'/'+DRAW_CAP+' draws · '+run.spot.id;
   }
@@ -311,9 +314,25 @@ function showWin(){
     body.append(award);
   }
   const replay=button('Play again',start,true);
-  body.append(paragraph('Bobo points '+GOAL+' / '+GOAL+' · '+formatTime(run.time,true)+' · '+run.dags+' DAG!'),
+  body.append(paragraph('Bobo points '+GOAL+' / '+GOAL+' · '+formatTime(run.remaining,true)+' left · '+run.dags+' DAG!'),
     actions(replay,button('Best times',showScores),button('Photo album',showAlbum),button('Main menu',goHome)));
   replay.focus();
+}
+function showLose(){
+  openPanel('loss',LOSER_LOSE.toUpperCase());
+  const replay=button('Play again',start,true);
+  body.append(paragraph('Time ran out. Bobo wins this round.'),
+    actions(replay,button('Best times',showScores),button('Main menu',goHome)));
+  replay.focus();
+}
+function lose(){
+  if(mode!=='playing'||!run?.lost)return;
+  audio.speak('loser');
+  mode='lost';
+  clearInput();unlockPointer();
+  celebration.playLoss();
+  updateAudio();
+  showLose();
 }
 function win(){
   mode='won';
@@ -327,6 +346,7 @@ function win(){
 function shout(){
   if(mode!=='playing')return 'inactive';
   advanceClock(performance.now());
+  if(run.lost){lose();return 'lost';}
   scene.updatePose(run.elapsed);
   if(run.elapsed-lastShout<.43)return 'cooldown';
   lastShout=run.elapsed;
@@ -338,7 +358,9 @@ function shout(){
     control.classList.add('pressed');
     setTimeout(()=>control.classList.remove('pressed'),140);
   }
-  if(result==='miss')notice('No cat in sight');
+  if(result==='lost'){
+    lose();
+  }else if(result==='miss')notice('No cat in sight');
   else if(result==='dag'){
     scene.decoy.userData.alibiAt=run.elapsed;
     audio.speak('dag');audio.reward('dag');
@@ -378,8 +400,9 @@ function walk(dt){
 }
 let lastAim=0;
 function playFrame(now,dt){
+  if(run.lost){lose();return;}
   walk(dt);
-  audio.setProgress(run.elapsed);
+  audio.setProgress(run.spent);
   scene.sync(run);
   scene.render(run.elapsed);
   if(now-lastAim>85){
@@ -520,9 +543,9 @@ if(query.test && scene){
     config:query,start,shout,pause,resume,
     costume:()=>scene.bobo?.getObjectByName('Patriot Bobo accessories')?.children.map(object=>object.name)??[],
     read:()=>({mode,spot:run?.spot,decoy:run?.decoySpot,patriot:run?.patriot,score:run?.score,dags:run?.dags,time:run?.time,
-      elapsed:run?.elapsed,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
+      elapsed:run?.elapsed,spent:run?.spent,remaining:run?.remaining,lost:run?.lost,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
       bobo:scene.bobo?.position.toArray(), hit:scene.hit()}),
-    tick(seconds){if(mode==='playing'){run.tick(seconds);audio.setProgress(run.elapsed);scene.sync(run);scene.render(run.elapsed);}},
+    tick(seconds){if(mode==='playing'){run.tick(seconds);if(run.lost)lose();else{audio.setProgress(run.spent);scene.sync(run);scene.render(run.elapsed);}}},
     pose(x,z,yaw=0,pitch=0){Object.assign(scene.player,{x,z,yaw,pitch});scene.updatePose(run.elapsed);},
     move(dx,dz){movePlayer(scene.player,dx,dz);scene.updatePose(run.elapsed);return scene.hudPose;},
     spot(spot,decoy=null,patriot=false){scene.apply(spot,decoy,patriot);scene.updatePose(1);},

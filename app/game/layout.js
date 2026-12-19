@@ -108,7 +108,9 @@ export const television = {x:furniture.media.x-.18,z:furniture.media.z,width:1.4
 function spot(id, room, x, y, z, pose = 'sit', extras = {}) {
   return { id, room, x, y, z, pose, ...extras };
 }
-export const heatPad = spot('heat-pad','living',1.94,.51,1.26,'loaf');
+// The heat pad sits on the sofa seat. Keep Bobo's origin above the cushion so
+// his paws and belly rest on the pad instead of sinking into the sofa mesh.
+export const heatPad = spot('heat-pad','living',1.94,.66,1.26,'loaf');
 export const spots = [
   heatPad,
   spot('sofa-left','living',.88,.50,1.25,'roll'),

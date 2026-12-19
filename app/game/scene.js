@@ -83,7 +83,7 @@ export async function makeScene(canvas, config) {
     placeFurniture('diningTable','dining',5.87,1.21,.72);
     placeFurniture('media','living',1.79,4.29,1.06,Math.PI);
     placeFurniture('bed','bedroom',1.58,8.52,1.05,Math.PI);
-    placeFurniture('floorLamp','living',.49,.64,.84);
+    placeFurniture('floorLamp','living',.28,.47,.84);
   }
   const bodyMaterials=catMaterials(config.low,materials.shadow);
   const owner=makeOwner(bodyMaterials,config.low);

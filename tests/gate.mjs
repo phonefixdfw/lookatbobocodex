@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { DRAW_CAP, START, canStand, decoySpots, doors, playerSpawns, rooms, roomAt, roomLinks, spots, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
-import { BREEZE_WIN, GOAL, LEADERBOARD, PATRIOT_CHANCE, Run, options, readTimes, saveTime } from '../app/game/rules.js';
+import { BREEZE_WIN, DAG_SECONDS, GOAL, LEADERBOARD, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
 import { navigation } from './navigation.mjs';
 
 const fault=process.argv[2];
@@ -13,6 +13,7 @@ assert.equal(options('',false,5).seed,5);
 assert.equal(options('?lap=4',false,5).lap,4);
 assert.equal(GOAL,10);
 assert.equal(BREEZE_WIN,'your did it! you wind');
+assert.equal(ROUND_SECONDS,90);
 
 const run=new Run(capture);
 function shout(scoring,target){
@@ -23,16 +24,22 @@ function shout(scoring,target){
 assert.equal(shout(run,'decoy'),'dag');
 assert.equal(run.score,-1,'wrong cat must cost one point');
 assert.equal(run.dags,1);
-assert.equal(run.time,5);
+assert.equal(run.time,85);
 run.tick(12.25);
-assert.equal(run.time,17.25);
+assert.equal(run.time,72.75);
 const first=run.spot.id;
 assert.equal(run.shout(null),'miss');
 assert.equal(run.spot.id,first);
 while(!run.won)run.shout('bobo');
 assert.equal(run.found,11);
 assert.equal(run.shout('decoy'),'ended');
-assert.equal(run.time,17.25);
+assert.equal(run.time,72.75);
+const timeout=new Run(capture);
+timeout.tick(89.5);
+assert.equal(timeout.remaining,.5);
+timeout.tick(.5);
+assert.equal(timeout.lost,true);
+assert.equal(timeout.remaining,0);
 
 const forced=new Run(options('?seed=11&lap=1&patriot=on',false,0));
 assert.equal(forced.spot.lap,undefined);
@@ -52,7 +59,7 @@ const fakeStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.se
 storage.set(LEADERBOARD,'["bad",null]');
 assert.deepEqual(readTimes(fakeStorage),[]);
 for(let i=0;i<12;i++){run.elapsed=i;saveTime(fakeStorage,run);}
-assert.deepEqual(readTimes(fakeStorage).map(entry=>entry.time),Array.from({length:10},(_,i)=>i+5));
+assert.deepEqual(readTimes(fakeStorage).map(entry=>entry.time),Array.from({length:10},(_,i)=>ROUND_SECONDS-DAG_SECONDS-i));
 
 const nav=navigation();
 assert(canStand(START.x,START.z,.45));

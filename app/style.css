@@ -89,6 +89,7 @@ kbd { display: inline-block; padding: .14em .39em; margin-right: .23em; border-r
 .run-tools { display: flex; align-items: center; gap: 8px; }
 .timer, .pause-button, .desktop-hint, .stamp { background: #372d28e9; color: #fff7e7; border: 1px solid #f4e4d456; border-radius: 7px; }
 .timer { min-width: 62px; padding: 11px 10px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.timer.urgent { background: #7b302def; border-color: #f1aa84; animation: timer-pulse .72s ease-in-out infinite alternate; }
 .pause-button { pointer-events: auto; height: 43px; width: 43px; font-size: 20px; }
 .pause-button:hover, .pause-button:active { background: var(--green); }
 .reticle { position: absolute; z-index: 2; pointer-events: none; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; display: grid; place-items: center; border: 1px solid #fff7e5df; border-radius: 50%; box-shadow: 0 0 0 1px #3a312989; }
@@ -104,6 +105,7 @@ kbd { display: inline-block; padding: .14em .39em; margin-right: .23em; border-r
 .capture .status.show { animation: none; }
 .status.wrong { background: #7b4a3bef; }
 @keyframes rise { from { transform: translate(-50%,6px); } to { transform: translate(-50%,0); } }
+@keyframes timer-pulse { from { box-shadow: 0 0 0 0 #f18b6b00; } to { box-shadow: 0 0 0 5px #f18b6b45; } }
 .desktop-hint { z-index: 2; position: absolute; bottom: 21px; left: 50%; transform: translateX(-50%); padding: 8px 13px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 #touch-hint { bottom: max(128px,calc(119px + env(safe-area-inset-bottom))); }
 .stamp { position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 4px 8px; font: 10px monospace; pointer-events: none; white-space: nowrap; }

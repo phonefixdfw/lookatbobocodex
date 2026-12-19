@@ -1,10 +1,12 @@
 import { decoySpots, playerSpawns, START, spots, special, vacuumAt, vacuumLength } from './layout.js';
 
 export const GOAL = 10;
+export const ROUND_SECONDS = 90;
 export const BREEZE_WIN = 'your did it! you wind';
+export const LOSER_LOSE = 'loser!';
 export const DAG_SECONDS = 5;
 export const PATRIOT_CHANCE = .40;
-export const LEADERBOARD = 'look-at-bobo.times.v1';
+export const LEADERBOARD = 'look-at-bobo.times.v2';
 const finiteInt = (raw, fallback) => raw !== null && /^-?\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : fallback;
 
 export function options(search, touchDefault, randomSeed) {
@@ -73,6 +75,7 @@ export class Run {
     this.found = 0;
     this.elapsed = 0;
     this.won = false;
+    this.lost = false;
     this.spawn();
   }
   spawn(origin) {
@@ -96,13 +99,17 @@ export class Run {
     }
   }
   tick(seconds) {
-    if (!this.won) this.elapsed += seconds;
+    if (this.won || this.lost) return;
+    this.elapsed=Math.min(ROUND_SECONDS,this.elapsed+Math.max(0,seconds));
+    this.checkDeadline();
   }
   shout(target, origin) {
-    if (this.won) return 'ended';
+    if (this.won || this.lost) return 'ended';
     if (target === 'decoy') {
       this.score--;
       this.dags++;
+      this.checkDeadline();
+      if(this.lost)return 'lost';
       return 'dag';
     }
     if (target !== 'bobo') return 'miss';
@@ -113,7 +120,12 @@ export class Run {
     if (!this.won) this.spawn(origin);
     return this.won ? 'win' : patriot ? 'patriot' : 'found';
   }
-  get time() { return this.elapsed + this.dags * DAG_SECONDS; }
+  checkDeadline(){
+    if(this.spent>=ROUND_SECONDS)this.lost=true;
+  }
+  get spent(){return this.elapsed+this.dags*DAG_SECONDS;}
+  get remaining(){return Math.max(0,ROUND_SECONDS-this.spent);}
+  get time(){return this.remaining;}
 }
 
 export function formatTime(seconds, precise = false) {
@@ -133,7 +145,7 @@ export function readTimes(storage) {
 }
 
 export function saveTime(storage, run) {
-  const record = { time: run.time, dags: run.dags, seed: run.config.seed };
-  const entries = readTimes(storage).concat(record).sort((a,b) => a.time-b.time).slice(0,10);
+  const record = { time: run.remaining, dags: run.dags, seed: run.config.seed };
+  const entries = readTimes(storage).concat(record).sort((a,b) => b.time-a.time).slice(0,10);
   try { storage.setItem(LEADERBOARD, JSON.stringify(entries)); } catch { /* private storage */ }
 }
