@@ -18,7 +18,7 @@ const voiceURL=kind=>new URL('../assets/'+voiceLines[kind].file+'.wav',import.me
 export function makeAudio(musicEnabled=true, muted=false) {
   let audio=null,master=null,musicBus=null,voiceBus=null,fxBus=null,musicDelay=null,
     musicWet=null,musicFeedback=null,active=false,timer=null,
-    note=0,next=0,progress=0,volume=.65,music=musicEnabled,voice=true;
+    note=0,next=0,progress=0,rampSeconds=RAMP_SECONDS,volume=.65,music=musicEnabled,voice=true;
   const samples=new Map();
   const loading=new Map();
   const events=[];
@@ -154,7 +154,7 @@ export function makeAudio(musicEnabled=true, muted=false) {
 
   function schedule(){
     const now=audio.currentTime;
-    const urgency=Math.min(1,progress/RAMP_SECONDS);
+    const urgency=Math.min(1,progress/Math.max(1,rampSeconds));
     const tempo=TEMPO+(MAX_TEMPO-TEMPO)*urgency;
     const beatNow=60/tempo;
     const intensity=.62+urgency*1.18;
@@ -272,7 +272,10 @@ export function makeAudio(musicEnabled=true, muted=false) {
   }
 
   return {unlock,speak,reward,
-    setProgress(seconds){progress=Math.max(0,Number(seconds)||0);},
+    setProgress(seconds,roundSeconds=RAMP_SECONDS){
+      progress=Math.max(0,Number(seconds)||0);
+      rampSeconds=Math.max(1,Number(roundSeconds)||RAMP_SECONDS);
+    },
     settings(values){
       volume=values.volume;voice=values.voice;music=values.music;active=values.active;
       if(audio){

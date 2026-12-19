@@ -1,6 +1,6 @@
 import {snapshot,savePhoto,recentPhotos} from './album.js';
 import { DRAW_CAP, WALK_SPEED, movePlayer } from './layout.js';
-import { BREEZE_WIN, GOAL, LOSER_LOSE, Run, options, formatTime, readTimes, saveTime } from './rules.js';
+import { BREEZE_WIN, GOAL, LOSER_LOSE, Run, options, formatTime, readTimes, saveTime, skillMode } from './rules.js';
 import { makeScene } from './scene.js';
 import { makeAudio } from './audio.js';
 import { makeCelebration } from './celebration.js';
@@ -29,7 +29,7 @@ document.documentElement.classList.toggle('capture',query.capture);
 const keys=new Set();
 const stick={x:0,y:0,id:null};
 let drag=null, run=null, scene, mode='home', panelKind='', sound=true, lastFrame=0, lastHero=0;
-let lastShout=-Infinity, statusSince=-Infinity, activeAt=0, wasLocked=false;
+let lastShout=-Infinity, statusSince=-Infinity, activeAt=0, wasLocked=false, selectedMode=query.mode;
 let missedWebGL=false;
 
 for(let n=0;n<GOAL;n++)el('ticks').append(document.createElement('i'));
@@ -55,7 +55,7 @@ try{
 }
 
 function updateAudio(){
-  audio.setProgress(run?.spent??0);
+  audio.setProgress(run?.spent??0,run?.roundSeconds??90);
   audio.settings({ ...prefs, volume:sound?prefs.volume:0, active:mode==='playing' });
 }
 
@@ -162,13 +162,14 @@ function clearInput(){
   el('stick-thumb').style.transform='';
 }
 
-function start(){
+function start(modeOverride=selectedMode){
   if(missedWebGL)return;
   audio.unlock();
   celebration.clear();
   const actual=seedOverride?query.seed:crypto.getRandomValues(new Uint32Array(1))[0];
-  run=new Run({...query,seed:actual});
-  audio.setProgress(0);
+  selectedMode=skillMode(modeOverride).id;
+  run=new Run({...query,mode:selectedMode,seed:actual});
+  audio.setProgress(0,run.roundSeconds);
   mode='playing';
   dismiss();
   clearInput();
@@ -253,23 +254,29 @@ function timesStorage(){
 function showScores(){
   openPanel('scores','Best times');
   const storage=timesStorage();
-  const saved=storage?readTimes(storage):[];
-  if(saved.length){
-    const list=document.createElement('ol');list.className='records';
-    for(const entry of saved){
-      const item=document.createElement('li'), details=document.createElement('span');
-      item.textContent=formatTime(entry.time,true)+' left';
-      details.textContent=(entry.dags??0)+' DAG!';
-      item.append(details);list.append(item);
+  if(!storage)body.append(paragraph('Best times are unavailable in this browser session.'));
+  for(const mode of ['standard','expert']){
+    const heading=document.createElement('h3');
+    heading.textContent=skillMode(mode).title;
+    body.append(heading);
+    const saved=storage?readTimes(storage,mode):[];
+    if(saved.length){
+      const list=document.createElement('ol');list.className='records';
+      for(const entry of saved){
+        const item=document.createElement('li'), details=document.createElement('span');
+        item.textContent=formatTime(entry.time,true)+' left';
+        details.textContent=(entry.dags??0)+' DAG!';
+        item.append(details);list.append(item);
+      }
+      body.append(list);
+    }else if(storage){
+      body.append(paragraph('No recorded runs yet.'));
     }
-    body.append(list);
-  }else{
-    body.append(paragraph(storage?'Finish a run to set your first time.':'Best times are unavailable in this browser session.'));
   }
-  if(storage)body.append(paragraph('Times are saved on this browser. Each DAG! adds five seconds.'));
+  if(storage)body.append(paragraph('Times are saved separately for each skill level. Each DAG! adds five seconds.'));
   const back=mode==='won'?button('Back to results',showWin):button('Done',dismiss,true);
   if(mode==='won'){
-    body.append(actions(button('Play again',start,true),back));
+    body.append(actions(button('Play again',()=>start(),true),back));
   }else body.append(actions(back));
   back.focus();
 }
@@ -296,6 +303,7 @@ function updateHud(){
   [...el('ticks').children].forEach((tick,i)=>tick.classList.toggle('active',i<run.score));
   const timer=el('timer');
   timer.textContent=formatTime(run.remaining);
+  timer.setAttribute('aria-label',skillMode(run.mode).title+' time remaining');
   timer.classList.toggle('urgent',run.remaining<=15);
   if(query.stamp){
     el('stamp').textContent='seed '+run.config.seed+' · '+scene.metrics.calls+'/'+DRAW_CAP+' draws · '+run.spot.id;
@@ -313,15 +321,15 @@ function showWin(){
     award.className='patriot-award';
     body.append(award);
   }
-  const replay=button('Play again',start,true);
-  body.append(paragraph('Bobo points '+GOAL+' / '+GOAL+' · '+formatTime(run.remaining,true)+' left · '+run.dags+' DAG!'),
+  const replay=button('Play again',()=>start(),true);
+  body.append(paragraph(skillMode(run.mode).title+' · '+GOAL+' / '+GOAL+' points · '+formatTime(run.remaining,true)+' left · '+run.dags+' DAG!'),
     actions(replay,button('Best times',showScores),button('Photo album',showAlbum),button('Main menu',goHome)));
   replay.focus();
 }
 function showLose(){
   openPanel('loss',LOSER_LOSE.toUpperCase());
-  const replay=button('Play again',start,true);
-  body.append(paragraph('Time ran out. Bobo wins this round.'),
+  const replay=button('Play again',()=>start(),true);
+  body.append(paragraph(skillMode(run.mode).title+'. Bobo wins this round.'),
     actions(replay,button('Best times',showScores),button('Main menu',goHome)));
   replay.focus();
 }
@@ -402,7 +410,7 @@ let lastAim=0;
 function playFrame(now,dt){
   if(run.lost){lose();return;}
   walk(dt);
-  audio.setProgress(run.spent);
+  audio.setProgress(run.spent,run.roundSeconds);
   scene.sync(run);
   scene.render(run.elapsed);
   if(now-lastAim>85){
@@ -437,7 +445,8 @@ if('serviceWorker' in navigator && !query.capture){
   },{once:true});
 }
 
-el('play').addEventListener('click',start);
+el('play').addEventListener('click',()=>start());
+el('expert-play').addEventListener('click',()=>start('expert'));
 el('album').addEventListener('click',showAlbum);
 el('scores').addEventListener('click',showScores);
 el('install').addEventListener('click',showInstall);
@@ -543,9 +552,9 @@ if(query.test && scene){
     config:query,start,shout,pause,resume,
     costume:()=>scene.bobo?.getObjectByName('Patriot Bobo accessories')?.children.map(object=>object.name)??[],
     read:()=>({mode,spot:run?.spot,decoy:run?.decoySpot,patriot:run?.patriot,score:run?.score,dags:run?.dags,time:run?.time,
-      elapsed:run?.elapsed,spent:run?.spent,remaining:run?.remaining,lost:run?.lost,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
+      elapsed:run?.elapsed,spent:run?.spent,remaining:run?.remaining,roundSeconds:run?.roundSeconds,skill:run?.mode,lost:run?.lost,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
       bobo:scene.bobo?.position.toArray(), hit:scene.hit()}),
-    tick(seconds){if(mode==='playing'){run.tick(seconds);if(run.lost)lose();else{audio.setProgress(run.spent);scene.sync(run);scene.render(run.elapsed);}}},
+    tick(seconds){if(mode==='playing'){run.tick(seconds);if(run.lost)lose();else{audio.setProgress(run.spent,run.roundSeconds);scene.sync(run);scene.render(run.elapsed);}}},
     pose(x,z,yaw=0,pitch=0){Object.assign(scene.player,{x,z,yaw,pitch});scene.updatePose(run.elapsed);},
     move(dx,dz){movePlayer(scene.player,dx,dz);scene.updatePose(run.elapsed);return scene.hudPose;},
     spot(spot,decoy=null,patriot=false){scene.apply(spot,decoy,patriot);scene.updatePose(1);},

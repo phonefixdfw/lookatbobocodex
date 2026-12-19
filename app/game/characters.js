@@ -173,13 +173,19 @@ export function makeOwner(materials,low) {
   const group=new T.Group();
   group.name='owner';
   const b=new Batch(materials,low);
-  const skin='#d7a180', tee='#62756a', jeans='#4d535d';
+  const skin='#d7a180', tee='#62756a', jeans='#4d535d', hat='#15171d', stubble='#5b463f';
   // Seated figure, scaled for an approximately 1.91 m standing person.
   b.oval(0,.659,-.155,.43,.34,.27,jeans);
   b.oval(0,1.013,-.16,.48,.57,.28,tee,{rx:-.13});
   b.oval(0,1.271,-.115,.17,.19,.16,skin);
   b.oval(0,1.467,-.10,.236,.284,.219,skin,{rx:-.06});
   b.oval(0,1.406,-.044,.179,.109,.148,'#9e745f');
+  // Short, irregular stubble keeps the lap cameo readable as a real person
+  // without turning the low-poly face into a painted-on beard mask.
+  for(const [x,y,size] of [
+    [-.055,1.405,.014],[-.027,1.397,.012],[0,1.394,.014],[.028,1.397,.012],[.056,1.406,.014],
+    [-.041,1.423,.011],[-.014,1.418,.010],[.016,1.418,.010],[.043,1.423,.011],
+  ]) b.oval(x,y,.038,size,size*.82,.009,stubble);
   b.oval(0,1.450,.009,.053,.067,.055,skin);
   b.oval(0,1.416,.022,.071,.015,.016,'#805947');
   b.oval(0,1.555,-.114,.25,.135,.236,'#6f695f');
@@ -197,6 +203,11 @@ export function makeOwner(materials,low) {
   }
   b.oval(0,.911,.212,.221,.055,.113,'#302d33',{rx:.26});
   b.oval(.036,.941,.224,.022,.009,.022,'#72796b');
+  // Backwards black baseball cap. The short brim points behind the head,
+  // away from the face at positive Z.
+  b.cushion(0,1.625,-.105,.245,.105,.215,hat);
+  b.box(0,1.602,-.235,.205,.026,.135,hat);
+  b.line([-.075,1.674,-.19],[.075,1.674,-.19],.009,'#2b2d35');
   group.position.set(special.lap.x,0,special.lap.z-.38);
   return b.finish(group,'owner');
 }

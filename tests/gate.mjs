@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { DRAW_CAP, START, canStand, decoySpots, doors, playerSpawns, rooms, roomAt, roomLinks, spots, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
-import { BREEZE_WIN, DAG_SECONDS, GOAL, LEADERBOARD, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
+import { BREEZE_WIN, DAG_SECONDS, EXPERT_LEADERBOARD, EXPERT_ROUND_SECONDS, GOAL, LEADERBOARD, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
 import { navigation } from './navigation.mjs';
 
 const fault=process.argv[2];
 const capture=options('?gate=off&seed=42&quality=low&touch=on&cull=off&roomba=off&music=off&patriot=off&lap=off&stamp=on', false,123);
-assert.deepEqual(capture,{test:false,capture:true,seed:11,low:true,cull:false,touch:true,patriot:'off',roomba:false,music:false,lap:'off',stamp:true});
+assert.deepEqual(capture,{test:false,capture:true,seed:11,mode:'standard',low:true,cull:false,touch:true,patriot:'off',roomba:false,music:false,lap:'off',stamp:true});
 assert.equal(options('?touch=off&seed=9',true,5).touch,false);
 assert.equal(options('?seed=12',false,5).seed,12);
 assert.equal(options('',false,5).seed,5);
@@ -14,6 +14,8 @@ assert.equal(options('?lap=4',false,5).lap,4);
 assert.equal(GOAL,10);
 assert.equal(BREEZE_WIN,'your did it! you wind');
 assert.equal(ROUND_SECONDS,90);
+assert.equal(EXPERT_ROUND_SECONDS,45);
+assert.equal(options('?mode=expert',false,5).mode,'expert');
 
 const run=new Run(capture);
 function shout(scoring,target){
@@ -40,6 +42,13 @@ assert.equal(timeout.remaining,.5);
 timeout.tick(.5);
 assert.equal(timeout.lost,true);
 assert.equal(timeout.remaining,0);
+const expert=new Run(options('?mode=expert',false,0));
+assert.equal(expert.mode,'expert');
+assert.equal(expert.roundSeconds,EXPERT_ROUND_SECONDS);
+expert.tick(EXPERT_ROUND_SECONDS-.5);
+assert.equal(expert.remaining,.5);
+expert.tick(.5);
+assert.equal(expert.lost,true);
 
 const forced=new Run(options('?seed=11&lap=1&patriot=on',false,0));
 assert.equal(forced.spot.lap,undefined);
@@ -60,6 +69,11 @@ storage.set(LEADERBOARD,'["bad",null]');
 assert.deepEqual(readTimes(fakeStorage),[]);
 for(let i=0;i<12;i++){run.elapsed=i;saveTime(fakeStorage,run);}
 assert.deepEqual(readTimes(fakeStorage).map(entry=>entry.time),Array.from({length:10},(_,i)=>ROUND_SECONDS-DAG_SECONDS-i));
+const expertStorage=new Map();
+const expertFake={getItem:key=>expertStorage.get(key),setItem:(key,value)=>expertStorage.set(key,value)};
+expert.elapsed=10;expert.lost=false;saveTime(expertFake,expert);
+assert.equal(expertStorage.has(EXPERT_LEADERBOARD),true);
+assert.equal(expertStorage.has(LEADERBOARD),false);
 
 const nav=navigation();
 assert(canStand(START.x,START.z,.45));
@@ -106,7 +120,7 @@ for(let distance=0;distance<vacuumLength;distance+=.05){
   assert(canStand(current.x,current.z,.19),'vacuum route obstructed at '+JSON.stringify(current));
 }
 
-assert.equal(spots.length,48);
+assert.equal(spots.length,58);
 assert.equal(new Set(spots.map(spot=>spot.id)).size,spots.length);
 const regular=new Map(spots.map(spot=>[spot.id,0]));
 const decoys=new Map(decoySpots.map(spot=>[spot.id,0]));

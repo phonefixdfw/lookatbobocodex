@@ -55,12 +55,22 @@ export async function makeScene(canvas, config) {
   // regression tests. Normal play receives the vendored PBR GLBs.
   const useModels=!config.low&&(config.models||(!config.test&&!config.capture));
   const models=useModels?await loadModelLibrary():{};
+  let anniversaryTexture=null;
+  try{
+    // PNG artwork is shared at the site root by the release builder, so climb
+    // out of the release module path before resolving the public asset URL.
+    anniversaryTexture=await new T.TextureLoader().loadAsync(new URL('../../../assets/anniversary-photo.png',import.meta.url).href);
+    anniversaryTexture.colorSpace=T.SRGBColorSpace;
+    anniversaryTexture.anisotropy=4;
+  }catch(error){
+    console.warn('Anniversary photo unavailable',error);
+  }
   const omitFurniture=[];
   if(models.sofa)omitFurniture.push('sofa');
   if(models.diningTable)omitFurniture.push('dining');
   if(models.media)omitFurniture.push('media');
   if(models.bed)omitFurniture.push('bed');
-  const {groups,city,materials}=makeApartment(scene,config.low,{omitFurniture,realLamp:Boolean(models.floorLamp)});
+  const {groups,city,materials}=makeApartment(scene,config.low,{omitFurniture,realLamp:Boolean(models.floorLamp),anniversaryTexture});
 
   function placeFurniture(key,room,x,z,scale,rotation=0){
     const template=models[key];

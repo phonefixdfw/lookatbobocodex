@@ -50,6 +50,31 @@ function artwork(b,x,y,z,w,h,options={}) {
   const side=flipped?-1:1;
   b.box(x+Math.sin(ry)*.028*side,y,z+Math.cos(ry)*.028*side,w,h,.014,'#fffbef',surface(alternate?'artAlt':'art',{ry}));
 }
+function anniversaryFrame(group, photoMap, x, y, z, rotation=0) {
+  if(!photoMap)return;
+  const frameGroup=new T.Group();
+  frameGroup.position.set(x,y,z);
+  frameGroup.rotation.y=rotation;
+  const frameMaterial=new T.MeshStandardMaterial({color:'#7b4e32',roughness:.72,metalness:.02});
+  const frame=new T.Mesh(new T.BoxGeometry(1.08,1.40,.075),frameMaterial);
+  frame.castShadow=true;frame.receiveShadow=true;
+  frameGroup.add(frame);
+  const photoMaterial=new T.MeshStandardMaterial({map:photoMap,roughness:.84,metalness:0,side:T.DoubleSide});
+  const photo=new T.Mesh(new T.PlaneGeometry(.88,1.11),photoMaterial);
+  photo.position.z=.044;
+  frameGroup.add(photo);
+  const banner=canvas(1024,132);
+  const ctx=banner.getContext('2d');
+  ctx.fillStyle='#e7b95e';ctx.fillRect(0,0,banner.width,banner.height);
+  ctx.strokeStyle='#8d572e';ctx.lineWidth=8;ctx.strokeRect(8,8,banner.width-16,banner.height-16);
+  ctx.fillStyle='#4a3025';ctx.font='800 57px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('HAPPY ONE YEAR ANNIVERSARY!',banner.width/2,banner.height/2+2);
+  const bannerMaterial=new T.MeshBasicMaterial({map:texture(banner),transparent:true,side:T.DoubleSide});
+  const bannerMesh=new T.Mesh(new T.PlaneGeometry(1.03,.18),bannerMaterial);
+  bannerMesh.position.set(0,.61,.052);
+  frameGroup.add(bannerMesh);
+  group.add(frameGroup);
+}
 function rug(b,x,z,w,d,tint='#fff5e2') {
   b.box(x,.009,z,w,.014,d,tint,surface('rug'));
 }
@@ -431,6 +456,9 @@ export function makeApartment(scene, low, options={}) {
   for(let z=outer;z<0;z+=.24)for(const x of [.041,patioRight-.041])patio.box(x,.55,z,.025,.87,.025,'#65513d');
 
   for(const [key,b] of Object.entries(batches))b.finish(groups[key],key);
+  // The supplied anniversary photo lives on the kitchen's east wall, where
+  // the blank wall in the room view has enough space for the portrait frame.
+  anniversaryFrame(groups.kitchen,options.anniversaryTexture,10.286,1.57,2.04,-Math.PI/2);
 
   // One merged streetscape with a single small tile atlas, including the ground, trees and buildings.
   const cityGroup=new T.Group();

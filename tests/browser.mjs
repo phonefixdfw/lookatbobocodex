@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { chromium, devices } from 'playwright';
 import { decoySpots, DRAW_CAP, EYE, rooms, START, spots, special, television, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
-import { LEADERBOARD, BREEZE_WIN, ROUND_SECONDS } from '../app/game/rules.js';
+import { LEADERBOARD, BREEZE_WIN, EXPERT_LEADERBOARD, EXPERT_ROUND_SECONDS, ROUND_SECONDS } from '../app/game/rules.js';
 import { serve } from '../scripts/serve.mjs';
 import { navigation } from './navigation.mjs';
 
@@ -482,6 +482,23 @@ try {
   assert((await loss.evaluate(()=>boboTest.read().audio.events)).includes('loser'));
   await loss.close();
   console.log('Countdown timeout, loser voice, and laughing Bobo loss effect passed.');
+
+  const expert=await pageFor('?test=on&clock=manual&mode=expert&seed=11&lap=off&patriot=off&roomba=off&music=off',desktop);
+  await start(expert);
+  const expertState=await expert.evaluate(()=>boboTest.read());
+  assert.equal(expertState.mode,'playing');
+  assert.equal(expertState.skill,'expert');
+  assert.equal(expertState.roundSeconds,EXPERT_ROUND_SECONDS);
+  assert.equal(expertState.remaining,EXPERT_ROUND_SECONDS);
+  assert.equal(await expert.locator('#timer').textContent(),'00:45');
+  await expert.evaluate(seconds=>boboTest.tick(seconds),EXPERT_ROUND_SECONDS);
+  await expert.getByRole('heading',{name:'LOSER!',exact:true}).waitFor();
+  await expert.getByRole('button',{name:'Best times'}).click();
+  await expert.getByRole('heading',{name:'Standard 90-second run',exact:true}).waitFor();
+  await expert.getByRole('heading',{name:'Super mega expert · 45 seconds',exact:true}).waitFor();
+  assert.equal(await expert.evaluate(key=>localStorage.getItem(key),EXPERT_LEADERBOARD),null);
+  await expert.close();
+  console.log('Super mega expert mode starts at 45 seconds, ramps music over its shorter run, and shows both leaderboards.');
 
   const subsite=await serve({basePath:'/lookatbobocodex/'});
   try{

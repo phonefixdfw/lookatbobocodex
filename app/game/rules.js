@@ -2,11 +2,19 @@ import { decoySpots, playerSpawns, START, spots, special, vacuumAt, vacuumLength
 
 export const GOAL = 10;
 export const ROUND_SECONDS = 90;
+export const EXPERT_ROUND_SECONDS = 45;
 export const BREEZE_WIN = 'your did it! you wind';
 export const LOSER_LOSE = 'loser!';
 export const DAG_SECONDS = 5;
 export const PATRIOT_CHANCE = .40;
-export const LEADERBOARD = 'look-at-bobo.times.v2';
+export const LEADERBOARD = 'look-at-bobo.times.standard.v3';
+export const EXPERT_LEADERBOARD = 'look-at-bobo.times.expert.v3';
+export const SKILL_MODES = {
+  standard: { id:'standard', label:'Standard', title:'Standard 90-second run', seconds:ROUND_SECONDS, leaderboard:LEADERBOARD },
+  expert: { id:'expert', label:'Super mega expert', title:'Super mega expert · 45 seconds', seconds:EXPERT_ROUND_SECONDS, leaderboard:EXPERT_LEADERBOARD },
+};
+export function skillMode(mode) { return SKILL_MODES[mode] ?? SKILL_MODES.standard; }
+export function leaderboardKey(mode='standard') { return skillMode(mode).leaderboard; }
 const finiteInt = (raw, fallback) => raw !== null && /^-?\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : fallback;
 
 export function options(search, touchDefault, randomSeed) {
@@ -16,7 +24,7 @@ export function options(search, touchDefault, randomSeed) {
   const lap = query.get('lap');
   const seed = capture ? 11 : finiteInt(query.get('seed'), randomSeed);
   return {
-    test, capture, seed, low: query.get('quality') === 'low',
+    test, capture, seed, mode: query.get('mode') === 'expert' ? 'expert' : 'standard', low: query.get('quality') === 'low',
     cull: query.get('cull') !== 'off', touch: query.has('touch') ? query.get('touch') === 'on' : touchDefault,
     patriot: query.get('patriot'), roomba: query.get('roomba') !== 'off', music: query.get('music') !== 'off',
     lap: ['on','off'].includes(lap) ? lap : finiteInt(lap, null),
@@ -58,6 +66,8 @@ class SpotBag {
 export class Run {
   constructor(config) {
     this.config = config;
+    this.mode = skillMode(config.mode).id;
+    this.roundSeconds = skillMode(this.mode).seconds;
     this.rng = random(config.seed);
     this.phase = this.rng() * vacuumLength;
     this.bobo = new SpotBag(spots, this.rng);
@@ -100,7 +110,7 @@ export class Run {
   }
   tick(seconds) {
     if (this.won || this.lost) return;
-    this.elapsed=Math.min(ROUND_SECONDS,this.elapsed+Math.max(0,seconds));
+    this.elapsed=Math.min(this.roundSeconds,this.elapsed+Math.max(0,seconds));
     this.checkDeadline();
   }
   shout(target, origin) {
@@ -121,10 +131,10 @@ export class Run {
     return this.won ? 'win' : patriot ? 'patriot' : 'found';
   }
   checkDeadline(){
-    if(this.spent>=ROUND_SECONDS)this.lost=true;
+    if(this.spent>=this.roundSeconds)this.lost=true;
   }
   get spent(){return this.elapsed+this.dags*DAG_SECONDS;}
-  get remaining(){return Math.max(0,ROUND_SECONDS-this.spent);}
+  get remaining(){return Math.max(0,this.roundSeconds-this.spent);}
   get time(){return this.remaining;}
 }
 
@@ -135,9 +145,9 @@ export function formatTime(seconds, precise = false) {
   return String(minutes).padStart(2,'0') + ':' + String(whole%60).padStart(2,'0') + fraction;
 }
 
-export function readTimes(storage) {
+export function readTimes(storage, mode='standard') {
   try {
-    const saved = JSON.parse(storage.getItem(LEADERBOARD) ?? '[]');
+    const saved = JSON.parse(storage.getItem(leaderboardKey(mode)) ?? '[]');
     return Array.isArray(saved) ? saved.filter(t => Number.isFinite(t?.time) && t.time >= 0) : [];
   } catch {
     return [];
@@ -146,6 +156,6 @@ export function readTimes(storage) {
 
 export function saveTime(storage, run) {
   const record = { time: run.remaining, dags: run.dags, seed: run.config.seed };
-  const entries = readTimes(storage).concat(record).sort((a,b) => b.time-a.time).slice(0,10);
-  try { storage.setItem(LEADERBOARD, JSON.stringify(entries)); } catch { /* private storage */ }
+  const entries = readTimes(storage,run.mode).concat(record).sort((a,b) => b.time-a.time).slice(0,10);
+  try { storage.setItem(leaderboardKey(run.mode), JSON.stringify(entries)); } catch { /* private storage */ }
 }
