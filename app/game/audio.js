@@ -1,7 +1,7 @@
 const TEMPO=82;
-// The final beat is intentionally extreme. Both skill levels start at the
-// same relaxed pace, then reach three times the previous 168 BPM finale.
-const MAX_TEMPO=504;
+// Both skill levels start at the same relaxed pace, then reach 2.25 times
+// the previous 168 BPM finale for a tense but readable sprint to the finish.
+const MAX_TEMPO=378;
 const RAMP_SECONDS=90;
 const MUSIC_LEVEL=.88;
 const phrase=[62,65,69,72,74,72,69,65, 67,70,74,77,76,74,70,67, 65,69,72,76,74,72,67,69, 62,65,69,72,69,65,64,62];
@@ -219,9 +219,10 @@ export function makeAudio(musicEnabled=true, muted=false) {
         voices.clear();
       }
       const when=audio.currentTime+delayed;
+      const shoutGain=kind==='shout'?1.12:1;
       envelope.gain.setValueAtTime(.0001,when);
-      envelope.gain.exponentialRampToValueAtTime(1,when+.012);
-      envelope.gain.setValueAtTime(.9,when+Math.max(.02,sample.duration-.075));
+      envelope.gain.exponentialRampToValueAtTime(shoutGain,when+.012);
+      envelope.gain.setValueAtTime(.9*shoutGain,when+Math.max(.02,sample.duration-.075));
       envelope.gain.exponentialRampToValueAtTime(.0001,when+sample.duration);
       source.start(when);
       voices.add(source);

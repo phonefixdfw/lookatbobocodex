@@ -9,7 +9,7 @@ generate() {
   cp "$voice_temp/$1.wav" "app/assets/$1.wav"
 }
 if [ "${1:-}" != --win-only ]; then
-  generate look 195 'Look at Bobo!'
+  generate look 215 'Look at Bobo!'
   generate dag 146 'Dag!'
 fi
 
