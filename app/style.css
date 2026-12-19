@@ -44,7 +44,10 @@ h1 em { color: var(--green); font-size: 1.18em; font-style: italic; }
 .bang { color: #ac704e; }
 .lead { max-width: 34ch; margin: 0; color: var(--muted); font-size: clamp(16px,1.30vw,19px); line-height: 1.58; }
 .lead strong { color: var(--ink); font-size: .91em; }
-.actions { display: flex; gap: 10px; margin-top: 25px; }
+.action-group { margin-top: 25px; }
+.action-group + .action-group { margin-top: 15px; }
+.action-label { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.actions { display: flex; gap: 10px; margin-top: 9px; }
 .primary, .outline {
   display: inline-flex; align-items: center; justify-content: center; gap: 12px;
   min-height: 53px; padding: 0 20px; border-radius: 7px; border: 1px solid var(--green);
@@ -150,9 +153,12 @@ kbd { display: inline-block; padding: .14em .39em; margin-right: .23em; border-r
   .picture { order: 2; min-height: 0; height: clamp(210px,63vw,350px); border-radius: 9px; }
   .photo-label { bottom: 11px; left: 11px; padding: 8px 9px; font-size: 10px; }
   .lead { order: 3; max-width: 44ch; font-size: 15px; }
-  .actions { order: 4; margin-top: -7px; }
-  .actions button { min-height: 49px; }
-  .quick-guide { order: 5; margin: 0; max-width: none; padding-top: 13px; gap: 9px; }
+  .action-group { width: 100%; }
+  .skill-group { order: 4; margin-top: -7px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .utility-group { order: 5; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .action-group .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 9px; }
+  .action-group .actions button { width: 100%; min-height: 49px; }
+  .quick-guide { order: 6; margin: 0; max-width: none; padding-top: 13px; gap: 9px; }
   .footer { align-items: flex-start; flex-wrap: wrap; min-height: 52px; padding-block: 12px; font-size: 11px; }
   .footer button { padding: 0; font-size: 11px; }
   .panel .actions { margin-top: 17px; }
