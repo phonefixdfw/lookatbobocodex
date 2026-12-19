@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { DRAW_CAP, START, canStand, decoySpots, doors, playerSpawns, rooms, roomAt, roomLinks, spots, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
+import { DRAW_CAP, START, canStand, decoySpots, doors, movePlayer, playerSpawns, rooms, roomAt, roomLinks, spots, vacuumAt, vacuumLength, VACUUM_SPEED } from '../app/game/layout.js';
 import { BREEZE_WIN, DAG_SECONDS, EXPERT_LEADERBOARD, EXPERT_ROUND_SECONDS, GOAL, LEADERBOARD, MISS_SECONDS, PATRIOT_CHANCE, ROUND_SECONDS, Run, options, readTimes, saveTime } from '../app/game/rules.js';
 import { navigation } from './navigation.mjs';
 
@@ -17,6 +17,9 @@ assert.equal(ROUND_SECONDS,90);
 assert.equal(EXPERT_ROUND_SECONDS,45);
 assert.equal(MISS_SECONDS,1);
 assert.equal(options('?mode=expert',false,5).mode,'expert');
+const gliding={x:.30,z:.30};
+movePlayer(gliding,-.08,0);
+assert(gliding.z>.30&&gliding.x===.30,'blocked movement should glide along a valid tangent');
 
 const run=new Run(capture);
 function shout(scoring,target){

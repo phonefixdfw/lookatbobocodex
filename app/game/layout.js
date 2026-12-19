@@ -223,8 +223,21 @@ export function canStand(x, z, radius = PLAYER_RADIUS) {
 export function movePlayer(player, dx, dz) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .12));
   for (let step = 0; step < steps; step++) {
-    if (canStand(player.x+dx/steps, player.z)) player.x += dx/steps;
-    if (canStand(player.x, player.z+dz/steps)) player.z += dz/steps;
+    const stepX=dx/steps,stepZ=dz/steps;
+    let moved=false;
+    if (stepX && canStand(player.x+stepX, player.z)) { player.x += stepX; moved=true; }
+    if (stepZ && canStand(player.x, player.z+stepZ)) { player.z += stepZ; moved=true; }
+    if(!moved && (stepX || stepZ)){
+      // A tiny tangent step keeps a held joystick from feeling glued to a
+      // corner while still requiring a valid clearance position.
+      const length=Math.hypot(stepX,stepZ);
+      const slide=Math.min(.018,length*.55);
+      const tangentX=-stepZ/length*slide,tangentZ=stepX/length*slide;
+      for(const side of [1,-1]){
+        const nextX=player.x+side*tangentX,nextZ=player.z+side*tangentZ;
+        if(canStand(nextX,nextZ)){player.x=nextX;player.z=nextZ;break;}
+      }
+    }
   }
 }
 
