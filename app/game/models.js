@@ -2,7 +2,6 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const sources={
-  cat:new URL('../assets/models/tuxedo-cat.glb',import.meta.url),
   sofa:new URL('../assets/models/beige-sofa.glb',import.meta.url),
   diningTable:new URL('../assets/models/oak-table.glb',import.meta.url),
   media:new URL('../assets/models/tv-stand.glb',import.meta.url),

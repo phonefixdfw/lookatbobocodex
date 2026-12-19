@@ -17,7 +17,6 @@ try{
     assert(html.includes('./release/'+build+'/'+entry),'home page must use the versioned '+entry);
   }
   assert(routes.includes('vendor/addons/loaders/GLTFLoader.js'),'the GLTF loader must ship with the build');
-  assert(routes.some(path=>path==='assets/models/tuxedo-cat.glb'),'the realistic cat GLB must ship with the build');
   const worker=await (await fetch(new URL('sw.js',url))).text();
   assert(worker.startsWith('const BUILD = "'+build+'"'),'service worker and app must identify the same build');
   const manifest=await (await fetch(new URL('manifest.webmanifest',url))).json();
