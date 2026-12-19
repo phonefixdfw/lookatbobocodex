@@ -1,5 +1,7 @@
 const TEMPO=82;
-const MAX_TEMPO=168;
+// The final beat is intentionally extreme. Both skill levels start at the
+// same relaxed pace, then reach three times the previous 168 BPM finale.
+const MAX_TEMPO=504;
 const RAMP_SECONDS=90;
 const MUSIC_LEVEL=.88;
 const phrase=[62,65,69,72,74,72,69,65, 67,70,74,77,76,74,70,67, 65,69,72,76,74,72,67,69, 62,65,69,72,69,65,64,62];
