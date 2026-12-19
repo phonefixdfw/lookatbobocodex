@@ -55,6 +55,7 @@ try{
 }
 
 function updateAudio(){
+  audio.setProgress(run?.elapsed??0);
   audio.settings({ ...prefs, volume:sound?prefs.volume:0, active:mode==='playing' });
 }
 
@@ -167,6 +168,7 @@ function start(){
   celebration.clear();
   const actual=seedOverride?query.seed:crypto.getRandomValues(new Uint32Array(1))[0];
   run=new Run({...query,seed:actual});
+  audio.setProgress(0);
   mode='playing';
   dismiss();
   clearInput();
@@ -376,6 +378,7 @@ function walk(dt){
 let lastAim=0;
 function playFrame(now,dt){
   walk(dt);
+  audio.setProgress(run.elapsed);
   scene.sync(run);
   scene.render(run.elapsed);
   if(now-lastAim>85){
@@ -518,7 +521,7 @@ if(query.test && scene){
     read:()=>({mode,spot:run?.spot,decoy:run?.decoySpot,patriot:run?.patriot,score:run?.score,dags:run?.dags,time:run?.time,
       elapsed:run?.elapsed,phase:run?.phase,found:run?.found,spawn:run?.playerSpawn,pose:scene.hudPose,metrics:scene.metrics,audio:audio.status(),
       bobo:scene.bobo?.position.toArray(), hit:scene.hit()}),
-    tick(seconds){if(mode==='playing'){run.tick(seconds);scene.sync(run);scene.render(run.elapsed);}},
+    tick(seconds){if(mode==='playing'){run.tick(seconds);audio.setProgress(run.elapsed);scene.sync(run);scene.render(run.elapsed);}},
     pose(x,z,yaw=0,pitch=0){Object.assign(scene.player,{x,z,yaw,pitch});scene.updatePose(run.elapsed);},
     move(dx,dz){movePlayer(scene.player,dx,dz);scene.updatePose(run.elapsed);return scene.hudPose;},
     spot(spot,decoy=null,patriot=false){scene.apply(spot,decoy,patriot);scene.updatePose(1);},

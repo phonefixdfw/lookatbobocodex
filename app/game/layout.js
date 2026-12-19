@@ -141,7 +141,7 @@ export const spots = [
   spot('hall-runner-east','hall',6.40,.019,4.96,'loaf'),
   spot('hall-console','hall',6.68,.77,5.58),
   spot('bedroom-door','hall',3.97,.016,5.60),
-  spot('bed-corner','bedroom',1.14,.63,7.41,'roll'),
+  spot('bed-corner','bedroom',1.14,.63,7.72,'roll'),
   spot('on-the-duvet','bedroom',1.95,.67,8.23,'loaf'),
   spot('by-the-pillows','bedroom',1.58,.68,8.85),
   spot('nightstand-west','bedroom',.33,.58,9.16,'loaf'),

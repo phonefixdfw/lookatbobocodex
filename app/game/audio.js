@@ -1,9 +1,9 @@
 const TEMPO=104;
-const MUSIC_LEVEL=.82;
+const MAX_TEMPO=152;
+const MUSIC_LEVEL=.88;
 const phrase=[62,65,69,72,74,72,69,65, 67,70,74,77,76,74,70,67, 65,69,72,76,74,72,67,69, 62,65,69,72,69,65,64,62];
 const roots=[50,55,53,50];
 const toHz=note=>440*2**((note-69)/12);
-const beat=60/TEMPO;
 const voiceLines={
   shout:{file:'look',speech:'Look at Bobo!'},
   dag:{file:'dag',speech:'Dag!'},
@@ -15,7 +15,7 @@ const voiceURL=kind=>new URL('../assets/'+voiceLines[kind].file+'.wav',import.me
 export function makeAudio(musicEnabled=true, muted=false) {
   let audio=null,master=null,musicBus=null,voiceBus=null,fxBus=null,musicDelay=null,
     musicWet=null,musicFeedback=null,active=false,timer=null,
-    note=0,next=0,volume=.65,music=musicEnabled,voice=true;
+    note=0,next=0,progress=0,volume=.65,music=musicEnabled,voice=true;
   const samples=new Map();
   const loading=new Map();
   const events=[];
@@ -111,6 +111,17 @@ export function makeAudio(musicEnabled=true, muted=false) {
     osc.onended=()=>{musicSources.delete(osc);env.disconnect();osc.disconnect();};
   }
 
+  function snare(start,level=.028){
+    const osc=audio.createOscillator(),env=audio.createGain(),filter=audio.createBiquadFilter();
+    osc.type='square';osc.frequency.setValueAtTime(185,start);
+    filter.type='highpass';filter.frequency.setValueAtTime(900,start);filter.Q.value=.55;
+    env.gain.setValueAtTime(.0001,start);env.gain.exponentialRampToValueAtTime(level,start+.004);
+    env.gain.exponentialRampToValueAtTime(.001,start+.095);
+    osc.connect(filter);filter.connect(env);env.connect(musicBus);osc.start(start);osc.stop(start+.11);
+    musicSources.add(osc);
+    osc.onended=()=>{musicSources.delete(osc);env.disconnect();filter.disconnect();osc.disconnect();};
+  }
+
   function stopMusicSources(){
     for(const source of musicSources){try{source.stop();}catch{/* already ended */}}
     musicSources.clear();
@@ -118,23 +129,28 @@ export function makeAudio(musicEnabled=true, muted=false) {
 
   function schedule(){
     const now=audio.currentTime;
+    const tempo=Math.min(MAX_TEMPO,TEMPO+Math.min(MAX_TEMPO-TEMPO,progress*1.2));
+    const beatNow=60/tempo;
+    const intensity=1+Math.min(.42,progress/120);
     if(next<now)next=now+.03;
     while(next < now+.18){
       const step=note%32;
-      pluck(phrase[step],next,beat*(step%2?.75:.55),.18,musicBus);
+      pluck(phrase[step],next,beatNow*(step%2?.75:.55),.18*intensity,musicBus);
       if(step%4===0){
         const root=roots[Math.floor(step/8)];
-        pluck(root+(step%8?7:0),next,beat*1.7,.17,musicBus,'sine');
+        pluck(root+(step%8?7:0),next,beatNow*1.7,.17*intensity,musicBus,'sine');
+        pluck(root-12,next,beatNow*.72,.105*intensity,musicBus,'sawtooth');
       }
-      if(step%8===4)pluck(phrase[step]-12,next+.09,beat*.85,.066,musicBus);
+      if(step%8===4)pluck(phrase[step]-12,next+.09,beatNow*.85,.066*intensity,musicBus);
       if(step%8===0){
         const root=roots[Math.floor(step/8)];
-        pad(root, next, beat*3.8, .038);
-        pad(root+7, next, beat*3.8, .024);
+        pad(root, next, beatNow*3.8, .038*intensity);
+        pad(root+7, next, beatNow*3.8, .024*intensity);
       }
-      if(step%2===0)kick(next,step%8===0?.092:.052);
-      else shimmer(next,.012);
-      note++;next+=beat*.5;
+      if(step%2===0)kick(next,step%8===0?.105*intensity:.06*intensity);
+      else shimmer(next,.016*intensity);
+      if(step%4===2)snare(next,.031*intensity);
+      note++;next+=beatNow*.5;
       noteLog('midi');
     }
   }
@@ -228,6 +244,7 @@ export function makeAudio(musicEnabled=true, muted=false) {
   }
 
   return {unlock,speak,reward,
+    setProgress(seconds){progress=Math.max(0,Number(seconds)||0);},
     settings(values){
       volume=values.volume;voice=values.voice;music=values.music;active=values.active;
       if(audio){
