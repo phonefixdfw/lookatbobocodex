@@ -81,7 +81,7 @@ export async function makeScene(canvas, config) {
   if(useModels){
     placeFurniture('sofa','living',1.53,1.13,1.22);
     placeFurniture('diningTable','dining',5.87,1.21,.72);
-    placeFurniture('media','living',1.79,4.29,1.06);
+    placeFurniture('media','living',1.79,4.29,1.06,Math.PI);
     placeFurniture('bed','bedroom',1.58,8.52,1.05,Math.PI);
     placeFurniture('floorLamp','living',.49,.64,.84);
   }
