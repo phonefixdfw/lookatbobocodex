@@ -407,6 +407,18 @@ try {
   await moveTouch({x:joystick.x+joystick.width*.8,y:joystick.y+joystick.height*.5});
   await mobile.waitForFunction(start=>Math.hypot(boboTest.read().pose.x-start.x,boboTest.read().pose.z-start.z)>.09,beforeMove);
   await endTouch();
+  await mobile.evaluate(()=>boboTest.pose(1.2,3.6,0));
+  const heldStart=await mobile.evaluate(()=>boboTest.read().pose);
+  await startTouch({x:joystick.x+joystick.width/2,y:joystick.y+joystick.height/2});
+  await moveTouch({x:joystick.x+joystick.width*.8,y:joystick.y+joystick.height/2});
+  await mobile.waitForTimeout(450);
+  const heldMid=await mobile.evaluate(()=>boboTest.read().pose);
+  await moveTouch({x:joystick.x+joystick.width*1.9,y:joystick.y+joystick.height/2});
+  await mobile.waitForTimeout(450);
+  const heldEnd=await mobile.evaluate(()=>boboTest.read().pose);
+  assert(heldMid.x-heldStart.x>.5,'held joystick input should keep moving');
+  assert(heldEnd.x-heldMid.x>.5,'joystick input should continue after leaving the pad');
+  await endTouch();
   await startTouch({x:299,y:347});
   await moveTouch({x:231,y:336});
   await endTouch();
