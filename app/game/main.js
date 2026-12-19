@@ -346,6 +346,7 @@ function shout(){
   }else {
     const patriot=result==='patriot' || (result==='win' && run.patriot);
     audio.reward(patriot?'patriot':result);
+    if(patriot)audio.speak('merica');
     scene.render(run.elapsed);
     const photo=snapshot(canvas);
     celebration.play(patriot?'patriot':'found',photo);

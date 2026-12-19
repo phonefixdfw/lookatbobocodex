@@ -62,6 +62,7 @@ export function makeCat(materials,low,decoy=false,pose='sit',patriot=false) {
   const mass=decoy?.302:sitting?.25:.227;
   const chest=sitting?.36:rolling?.157:.213;
   const spread=rolling?.20:sitting?.13:.18;
+  const tailBatch=new Batch(materials,low);
   body.oval(0,chest*.48,-.102,mass,chest,length,fur,furPart);
   body.oval(0,chest*.66,.061,mass*.84,chest*.84,sitting?.218:.27,fur,furPart);
   if(!decoy){
@@ -80,11 +81,14 @@ export function makeCat(materials,low,decoy=false,pose='sit',patriot=false) {
     [0,.083,-.315],[.093,.06,-.381],[.237,.047,-.33],[.258,.042,-.198],[.222,.042,-.121],
   ].map(points=>new T.Vector3(...points)));
   const tail=new T.TubeGeometry(curve,low?9:17,decoy?.034:.027,low?6:9,false);
-  body.add(tail,0,0,0,1,1,1,fur,furPart);
+  tailBatch.add(tail,0,0,0,1,1,1,fur,furPart);
   tail.dispose();
-  body.oval(.222,.043,-.122,.053,.052,.061,fur,furPart);
+  tailBatch.oval(.222,.043,-.122,.053,.052,.061,fur,furPart);
+  const tailGroup=new T.Group();
+  tailBatch.finish(tailGroup,root.name);
   body.finish(breathe,root.name);
   breathe.add(head);
+  breathe.add(tailGroup);
   head.position.set(rolling?-.065:0,h,.115);
   head.rotation.z=rolling?.26:0;
   head.scale.setScalar(shape);
@@ -135,10 +139,16 @@ export function makeCat(materials,low,decoy=false,pose='sit',patriot=false) {
   s.geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(s.geometry.attributes.position.count*3).fill(.16),3));
   s.rotation.x=-Math.PI/2;s.position.set(0,.003,-.046);s.userData.surface='shadow';
   root.add(s);
+  const breathPhase=decoy?1.4:.35;
+  const headRoll=rolling?.26:0;
   root.userData.animate=(t,x,z)=>{
     const dx=x-root.position.x,dz=z-root.position.z;
     root.rotation.y=Math.atan2(dx,dz);
-    breathe.scale.y=1+Math.sin(t*3.4)*.026;
+    const breath=Math.sin(t*2.45+breathPhase);
+    breathe.scale.set(1-breath*.006,1+breath*.019,1-breath*.006);
+    breathe.position.y=breath*.004;
+    tailGroup.rotation.y=.12*Math.sin(t*1.15+breathPhase)+.04*Math.sin(t*2.1);
+    tailGroup.rotation.z=.07*Math.sin(t*1.55+breathPhase);
     const cycle=(t+(decoy?1.67:.61))%(decoy?4.91:4.13);
     let blink=cycle<.16 ? Math.max(.08,Math.abs(cycle-.08)/.08) : 1;
     const age=t-root.userData.alibiAt;
@@ -147,10 +157,12 @@ export function makeCat(materials,low,decoy=false,pose='sit',patriot=false) {
       const settle=Math.min(1,Math.max(0,(age-1.6)/.8));
       head.rotation.y=.7*(1-turn)+.45*settle;
       head.rotation.x=.12*settle;
+      head.rotation.z=headRoll*(1-settle);
       blink=age<1.6?Math.min(1,Math.max(.04,Math.abs(age-1.05)/.22)):1-settle*.96;
     }else{
-      head.rotation.y=0;
-      head.rotation.x=-.17+Math.sin(t*1.03)*.036;
+      head.rotation.y=.045*Math.sin(t*.71+breathPhase);
+      head.rotation.x=-.17+Math.sin(t*1.03+breathPhase)*.036;
+      head.rotation.z=headRoll+.018*Math.sin(t*.83+breathPhase);
     }
     for(const eye of eyes.children)eye.scale.y=blink;
   };

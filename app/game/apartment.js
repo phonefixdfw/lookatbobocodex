@@ -292,12 +292,23 @@ export function makeApartment(scene, low, options={}) {
         }
         break;
       case 'toilet':
-        b.oval(x-.1,.245,z,w*.64,.43,d*.75,'#f3e8d8',porcelain);
-        b.oval(x-.1,.481,z,w*.73,.105,d,'#f2ecdc',porcelain);
-        b.oval(x-.1,.528,z,w*.51,.019,d*.69,'#9eb0ab',porcelain);
-        b.ring(x-.1,.548,z,w*.69,.11,d*.90,'#f9f2dd',porcelain);
-        b.cushion(x+w*.31,.52,z,.22,.50,d*.89,'#f3ead5',porcelain);
-        b.cyl(x+w*.29,.785,z,.041,.013,.062,'#a89572',porcelain);
+        {
+          const bowlX=x-.1;
+          const bowlZ=z;
+          const tankX=x+w*.31;
+          // A tapered ceramic pedestal, inset water, and a thin seat rim give
+          // the fixture a readable manufactured silhouette from above.
+          b.cushion(bowlX,.20,bowlZ,w*.54,.32,d*.59,'#f3e8d8',porcelain);
+          b.cushion(bowlX,.36,bowlZ,w*.68,.25,d*.78,'#f2ecdc',porcelain);
+          b.ring(bowlX,.493,bowlZ,w*.65,.085,d*.84,'#fffaf0',porcelain);
+          b.oval(bowlX,.502,bowlZ,w*.43,.014,d*.54,'#aebdb8',porcelain);
+          // The compact tank sits behind the bowl with a separate lid and
+          // flush button instead of reading as a second sideways fixture.
+          b.cushion(tankX,.70,z,w*.46,.56,d*.78,'#f3eadb',porcelain);
+          b.cushion(tankX,1.012,z,w*.50,.075,d*.82,'#fff8eb',porcelain);
+          b.cyl(tankX,1.073,z,.052,.018,.052,'#a89572',porcelain);
+          b.cyl(bowlX+w*.23,.535,bowlZ-d*.34,.026,.022,.026,'#c4b69d',porcelain);
+        }
         break;
       case 'linen-cabinet':
         b.cushion(x,h/2+.025,z,w,h-.05,d,'#ab8a6b',surface('walnut'));

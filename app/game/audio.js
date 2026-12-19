@@ -7,6 +7,7 @@ const toHz=note=>440*2**((note-69)/12);
 const voiceLines={
   shout:{file:'look',speech:'Look at Bobo!'},
   dag:{file:'dag',speech:'Dag!'},
+  merica:{file:'merica',speech:'Merica!'},
   win:{file:'win'},
 };
 
@@ -183,7 +184,7 @@ export function makeAudio(musicEnabled=true, muted=false) {
       const source=audio.createBufferSource();
       const envelope=audio.createGain();
       source.buffer=sample;source.connect(envelope);envelope.connect(voiceBus);
-      const delayed=kind==='shout'?0:.28;
+      const delayed=kind==='shout'?0:kind==='merica'?.08:kind==='win'?.88:.28;
       if(kind==='shout'){
         for(const old of voices){try{old.stop();}catch{/* already ended */}}
         voices.clear();

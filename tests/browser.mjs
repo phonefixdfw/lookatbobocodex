@@ -443,7 +443,7 @@ try {
     };
   });
   await start(audio);
-  await audio.waitForFunction(()=>boboTest.read().audio.loaded.length===3,null,{timeout:7000});
+  await audio.waitForFunction(()=>boboTest.read().audio.loaded.length===4,null,{timeout:7000});
   const audible=()=>audio.waitForFunction(()=>window.audioRms?.()>.04,null,{timeout:7000});
   await audible();
   await audio.keyboard.press('KeyP');
@@ -470,7 +470,7 @@ try {
   const spoken=await audio.evaluate(()=>boboTest.read().audio.events);
   assert(spoken.includes('midi')&&spoken.includes('shout')&&spoken.includes('dag')&&spoken.includes('effect:dag'));
   await audio.close();
-  console.log('Three recorded lines decoded. Measured audible bardcore at startup and after re-enabling it, and silence when paused or disabled. Shout and DAG! passed.');
+  console.log('Four recorded lines decoded. Measured audible bardcore at startup and after re-enabling it, and silence when paused or disabled. Shout and DAG! passed.');
 
   const subsite=await serve({basePath:'/lookatbobocodex/'});
   try{
