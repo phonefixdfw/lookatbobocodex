@@ -11,6 +11,13 @@ export function makeScene(canvas, config) {
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.16;
+  // A soft shadow pass makes the furniture sit in the room instead of reading as
+  // uniformly lit cut-outs. The low-quality path keeps the original baked
+  // contact shadows and avoids spending mobile GPU time on a shadow map.
+  if(!config.low){
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+  }
   const scene=new T.Scene();
   scene.background=new T.Color('#dfb79d');
   scene.fog=new T.Fog('#e9c5ab',20,57);
@@ -27,6 +34,18 @@ export function makeScene(canvas, config) {
   const sun=new T.DirectionalLight('#ffdeaa',2.38);
   sun.position.set(3.5,3.9,-4.0);
   sun.target.position.set(2.8,0,3.4);
+  if(!config.low){
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(1024,1024);
+    sun.shadow.camera.near=.5;
+    sun.shadow.camera.far=24;
+    sun.shadow.camera.left=-8;
+    sun.shadow.camera.right=13;
+    sun.shadow.camera.top=11;
+    sun.shadow.camera.bottom=-7;
+    sun.shadow.bias=-.00035;
+    sun.shadow.normalBias=.018;
+  }
   scene.add(sun,sun.target);
   const fill=new T.DirectionalLight('#c6d5df',.91);
   fill.position.set(5,3,7);
@@ -39,18 +58,36 @@ export function makeScene(canvas, config) {
   const castMeshes=Object.values(groups).flatMap(group=>group.children.filter(mesh=>mesh.userData.surface!=='shadow'));
   const bounds=Object.fromEntries(Object.entries(groups).map(([id,group])=>[id,new T.Box3().setFromObject(group)]));
   for(const group of [...Object.values(groups),city]){
-    group.children.forEach(mesh=>{mesh.frustumCulled=config.cull;});
+    group.children.forEach(mesh=>{
+      mesh.frustumCulled=config.cull;
+      if(!config.low && mesh.userData.surface!=='shadow'){
+        mesh.castShadow=true;
+        mesh.receiveShadow=true;
+      }
+    });
   }
+  const setupActorShadows=actor=>{
+    if(config.low)return;
+    actor.traverse(object=>{
+      if(object.isMesh && object.userData.surface!=='shadow'){
+        object.castShadow=true;
+        object.receiveShadow=true;
+      }
+    });
+  };
   scene.add(owner,vacuum,kart.monitor);
+  setupActorShadows(owner);setupActorShadows(vacuum);setupActorShadows(kart.monitor);
   const cats=new Map();
   let bobo, decoy, modelSpot, modelDecoy, isPatriot, hero = false;
   let tvFrame=0,lastTV=-Infinity, overshoot=0;
+  let shadowTime=-Infinity;
   const player={...START,yaw:1.07,pitch:-.17};
 
   function getCat(pose, isDecoy=false, patriot=false){
     const key=JSON.stringify([pose,isDecoy,patriot]);
     if(!cats.has(key)){
       const cat=makeCat(bodyMaterials,config.low,isDecoy,pose,patriot);
+      setupActorShadows(cat);
       cats.set(key,cat);
       cat.visible=false;
       scene.add(cat);
@@ -143,6 +180,18 @@ export function makeScene(canvas, config) {
 
   function render(time){
     updatePose(time);
+    // Refresh the shadow map at a modest cadence with every room present. This
+    // keeps Bobo, the Roomba, and the owner grounded as they move while room
+    // culling remains free to hide distant batches in the visible pass.
+    if(!config.low && time-shadowTime>=.05){
+      for(const group of Object.values(groups))group.visible=true;
+      city.visible=true;
+      renderer.shadowMap.autoUpdate=true;
+      renderer.shadowMap.needsUpdate=true;
+      renderer.render(scene,camera);
+      renderer.shadowMap.autoUpdate=false;
+      shadowTime=time;
+    }
     prepareVisibility();
     const living=groups.living.visible;
     const monitor=kart.monitor;

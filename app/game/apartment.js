@@ -76,10 +76,12 @@ export function makeApartment(scene, low) {
   fade.addColorStop(0,'#ffffff90'); fade.addColorStop(.58,'#ffffff57'); fade.addColorStop(1,'#ffffff00');
   shadowCtx.fillStyle=fade; shadowCtx.fillRect(0,0,64,64);
   const Material=low ? T.MeshLambertMaterial : T.MeshStandardMaterial;
+  const matte=low ? {vertexColors:true} : {vertexColors:true,roughness:.84,metalness:.015};
+  const atlasFinish=low ? {vertexColors:true} : {vertexColors:true,roughness:.9,metalness:0};
   const materials={
-    solid: new Material({vertexColors:true}),
-    atlas: new Material({vertexColors:true,map:atlas}),
-    glaze: low?new Material({vertexColors:true}):new Material({vertexColors:true,roughness:.28}),
+    solid: new Material(matte),
+    atlas: new Material({...atlasFinish,map:atlas,bumpMap:atlas.bumpMap,roughnessMap:atlas.roughnessMap,bumpScale:.045}),
+    glaze: new Material(low?{vertexColors:true}:{vertexColors:true,roughness:.23,metalness:.02}),
     shadow: new T.MeshBasicMaterial({vertexColors:true,map:texture(shadow),transparent:true,depthWrite:false,opacity:.55}),
   };
   const batches={};
@@ -375,6 +377,19 @@ export function makeApartment(scene, low) {
   bath.line([tub.x+.42,2.072,bathSouth-.08],[tub.x+.42,2.072,bathSouth-.28],.022,'#ae9977','glaze');
   bath.line([7.12,1.12,7.26],[7.12,1.12,7.70],.027,walnut);
   bath.box(7.09,.97,7.48,.067,.31,.37,'#c39f87',surface('towel'));
+
+  // Localized warm pools keep the apartment from looking like a single flat
+  // studio light. They are deliberately non-shadow-casting because the sun
+  // provides the main soft shadow pass and these lights are only for bounce.
+  const lampLight=(x,y,z,intensity,distance=4.2)=>{
+    const light=new T.PointLight('#ffd69b',low?intensity*.48:intensity,distance,2);
+    light.position.set(x,y,z);
+    scene.add(light);
+  };
+  lampLight(.49,1.52,.64,.48,4.5);
+  lampLight(.33,1.18,9.24,.25,2.6);
+  lampLight(2.81,1.18,9.25,.25,2.6);
+  lampLight(8.77,2.62,2.20,.20,3.1);
 
   const [,patioNorth,patioRight]=rooms.patio;
   const outer=patioNorth+.045,depth=-outer;

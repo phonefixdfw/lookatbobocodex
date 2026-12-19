@@ -1,3 +1,4 @@
+import * as T from 'three';
 import { canvas, texture } from './geometry.js';
 import { random } from './rules.js';
 
@@ -41,6 +42,62 @@ function ceramic(ctx,s,wet){
     ctx.fillStyle='#fff9e560';ctx.fillRect(x+gap,y+gap,w-gap,1);
     ctx.fillStyle='#2d39301d';ctx.fillRect(x+gap,y+h-1,w-gap,1);
   }
+}
+
+function detailMaps(size,low,rng){
+  const width=size*columns,height=size*rows;
+  const bump=canvas(width,height),roughness=canvas(width,height);
+  const bumpCtx=bump.getContext('2d'),roughCtx=roughness.getContext('2d');
+  const baseRoughness={
+    wood:'#747474',walnut:'#5e5e5e',rug:'#c8c8c8',wall:'#d8d8d8',tile:'#696969',
+    wetTile:'#525252',linen:'#bdbdbd',quilt:'#c2c2c2',towel:'#cecece',pot:'#858585',
+    stone:'#9d9d9d',street:'#aaaaaa',windows:'#5b5b5b',skyline:'#929292',glass:'#383838',
+    road:'#9b9b9b',green:'#b1b1b1',mirror:'#272727',art:'#a1a1a1',artAlt:'#a1a1a1',
+  };
+  Object.keys(tile).forEach((key,i)=>{
+    const x=(i%columns)*size,y=Math.floor(i/columns)*size;
+    bumpCtx.fillStyle='#808080';bumpCtx.fillRect(x,y,size,size);
+    roughCtx.fillStyle=baseRoughness[key]??'#9a9a9a';roughCtx.fillRect(x,y,size,size);
+    const count=low?120:420;
+    for(let n=0;n<count;n++){
+      const px=x+rng()*size,py=y+rng()*size;
+      const tone=120+Math.floor(rng()*25);
+      bumpCtx.fillStyle=`rgb(${tone},${tone},${tone})`;
+      bumpCtx.fillRect(px,py,.35+rng()*1.25,.35+rng()*1.25);
+      if(n%3===0){
+        const rough=key==='glass'||key==='mirror'?55:145+Math.floor(rng()*34);
+        roughCtx.fillStyle=`rgb(${rough},${rough},${rough})`;
+        roughCtx.fillRect(px,py,.35+rng()*1.4,.35+rng()*1.1);
+      }
+    }
+    if(key==='wood'||key==='walnut'){
+      bumpCtx.strokeStyle='#686868';bumpCtx.lineWidth=.7;
+      roughCtx.strokeStyle='#4a4a4a';roughCtx.lineWidth=.65;
+      for(let row=1;row<8;row++){
+        const yy=y+row*size/8;
+        bumpCtx.beginPath();bumpCtx.moveTo(x,yy);bumpCtx.lineTo(x+size,yy);bumpCtx.stroke();
+        roughCtx.beginPath();roughCtx.moveTo(x,yy);roughCtx.lineTo(x+size,yy);roughCtx.stroke();
+      }
+    }
+    if(['rug','linen','quilt','towel'].includes(key)){
+      bumpCtx.strokeStyle='#929292';bumpCtx.lineWidth=.55;
+      for(let p=0;p<size;p+=5){
+        bumpCtx.beginPath();bumpCtx.moveTo(x+p,y);bumpCtx.lineTo(x+p,y+size);bumpCtx.stroke();
+        if(key!=='towel'){bumpCtx.beginPath();bumpCtx.moveTo(x,y+p);bumpCtx.lineTo(x+size,y+p);bumpCtx.stroke();}
+      }
+    }
+    if(key==='tile'||key==='wetTile'){
+      bumpCtx.strokeStyle='#a7a7a7';bumpCtx.lineWidth=1.2;
+      for(let p=0;p<=size;p+=size/(key==='wetTile'?5:4)){
+        bumpCtx.beginPath();bumpCtx.moveTo(x+p,y);bumpCtx.lineTo(x+p,y+size);bumpCtx.stroke();
+        bumpCtx.beginPath();bumpCtx.moveTo(x,y+p);bumpCtx.lineTo(x+size,y+p);bumpCtx.stroke();
+      }
+    }
+  });
+  return {
+    bumpMap:texture(bump,!low,T.NoColorSpace),
+    roughnessMap:texture(roughness,!low,T.NoColorSpace),
+  };
 }
 
 export function apartmentAtlas(low) {
@@ -112,5 +169,7 @@ export function apartmentAtlas(low) {
     }
     ctx.restore();
   });
-  return texture(sheet,!low);
+  const atlas=texture(sheet,!low);
+  if(!low)Object.assign(atlas,detailMaps(s,low,random(923)));
+  return atlas;
 }

@@ -37,6 +37,10 @@ export class Batch {
   constructor(materials, low = false) {
     this.materials = materials;
     this.parts = new Map();
+    // A small radius on hard-surface edges catches highlights and gives wood,
+    // stone, and painted furniture a real manufactured edge. The mobile path
+    // keeps the original box geometry to stay within its triangle budget.
+    this.boxShape = low ? boxGeometry : new RoundedBoxGeometry(1,1,1,2,.055);
     this.soft = low ? boxGeometry : new RoundedBoxGeometry(1,1,1,2,.095);
     this.ball = new T.SphereGeometry(1,low ? 9 : 16,low ? 6 : 10);
     this.round = new T.CylinderGeometry(.5,.5,1,low ? 12 : 26);
@@ -48,7 +52,7 @@ export class Batch {
     if (!this.parts.has(key)) this.parts.set(key,[]);
     this.parts.get(key).push(paint(geo,tint,uv));
   }
-  box(x,y,z,w,h,d,tint,opts) { this.add(boxGeometry,x,y,z,w,h,d,tint,opts); }
+  box(x,y,z,w,h,d,tint,opts) { this.add(this.boxShape,x,y,z,w,h,d,tint,opts); }
   cushion(x,y,z,w,h,d,tint,opts) { this.add(this.soft,x,y,z,w,h,d,tint,opts); }
   oval(x,y,z,w,h,d,tint,opts) { this.add(this.ball,x,y,z,w/2,h/2,d/2,tint,opts); }
   cyl(x,y,z,w,h,d,tint,opts) { this.add(this.round,x,y,z,w,h,d,tint,opts); }
@@ -85,9 +89,9 @@ export function canvas(width,height) {
   return image;
 }
 
-export function texture(image, filtering = true) {
+export function texture(image, filtering = true, colorSpace = T.SRGBColorSpace) {
   const map = new T.CanvasTexture(image);
-  map.colorSpace = T.SRGBColorSpace;
+  map.colorSpace = colorSpace;
   map.anisotropy = filtering ? 4 : 1;
   return map;
 }

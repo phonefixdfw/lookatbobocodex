@@ -13,12 +13,14 @@ const voiceLines={
 const voiceURL=kind=>new URL('../assets/'+voiceLines[kind].file+'.wav',import.meta.url);
 
 export function makeAudio(musicEnabled=true, muted=false) {
-  let audio=null,master=null,musicBus=null,voiceBus=null, active=false,timer=null,
+  let audio=null,master=null,musicBus=null,voiceBus=null,fxBus=null,musicDelay=null,
+    musicWet=null,musicFeedback=null,active=false,timer=null,
     note=0,next=0,volume=.65,music=musicEnabled,voice=true;
   const samples=new Map();
   const loading=new Map();
   const events=[];
   const voices=new Set();
+  const musicSources=new Set();
   const contextClass=globalThis.AudioContext??globalThis.webkitAudioContext;
   const noteLog=(kind)=>{events.push(kind); if(events.length>128)events.shift();};
 
@@ -35,9 +37,27 @@ export function makeAudio(musicEnabled=true, muted=false) {
     if(muted||!contextClass)return;
     if(!audio){
       audio=new contextClass();
-      master=audio.createGain();master.gain.value=volume;master.connect(audio.destination);
+      master=audio.createGain();master.gain.value=volume;
+      const limiter=audio.createDynamicsCompressor();
+      limiter.threshold.value=-11;limiter.knee.value=16;limiter.ratio.value=5;
+      limiter.attack.value=.006;limiter.release.value=.16;
+      // Keep a final gain node before the destination so browser diagnostics
+      // can tap the complete mix without bypassing the limiter.
+      const output=audio.createGain();output.gain.value=1;
+      master.connect(limiter);limiter.connect(output);output.connect(audio.destination);
       musicBus=audio.createGain();musicBus.gain.value=0;musicBus.connect(master);
-      voiceBus=audio.createGain();voiceBus.gain.value=voice?1:0;voiceBus.connect(master);
+      // A short, quiet echo gives the synthetic instruments some room without
+      // washing out the recorded voice lines.
+      musicDelay=audio.createDelay(.8);musicDelay.delayTime.value=.22;
+      musicFeedback=audio.createGain();musicFeedback.gain.value=.19;
+      musicWet=audio.createGain();musicWet.gain.value=.17;
+      musicBus.connect(musicDelay);musicDelay.connect(musicFeedback);
+      musicFeedback.connect(musicDelay);musicDelay.connect(musicWet);musicWet.connect(master);
+      fxBus=audio.createGain();fxBus.gain.value=1;fxBus.connect(master);
+      voiceBus=audio.createGain();voiceBus.gain.value=voice?1:0;
+      const voiceFilter=audio.createBiquadFilter();
+      voiceFilter.type='lowpass';voiceFilter.frequency.value=11500;voiceFilter.Q.value=.35;
+      voiceBus.connect(voiceFilter);voiceFilter.connect(master);
       audio.addEventListener('statechange',syncMusic);
       for(const kind of Object.keys(voiceLines))fetchVoice(kind);
     }
@@ -52,7 +72,48 @@ export function makeAudio(musicEnabled=true, muted=false) {
     gain.exponentialRampToValueAtTime(level,start+.017);
     gain.exponentialRampToValueAtTime(.001,start+duration);
     osc.connect(env);env.connect(bus);osc.start(start);osc.stop(start+duration+.01);
-    osc.onended=()=>{env.disconnect();osc.disconnect();};
+    if(bus===musicBus)musicSources.add(osc);
+    osc.onended=()=>{musicSources.delete(osc);env.disconnect();osc.disconnect();};
+  }
+
+  function pad(midi,start,duration,level){
+    const osc=audio.createOscillator(), env=audio.createGain(), filter=audio.createBiquadFilter();
+    osc.type='sine';osc.frequency.setValueAtTime(toHz(midi),start);
+    filter.type='lowpass';filter.frequency.setValueAtTime(1450,start);filter.Q.value=.7;
+    env.gain.setValueAtTime(.0001,start);
+    env.gain.exponentialRampToValueAtTime(level,start+.22);
+    env.gain.setTargetAtTime(.0001,start+duration-.32,.22);
+    osc.connect(filter);filter.connect(env);env.connect(musicBus);
+    osc.start(start);osc.stop(start+duration+.55);
+    musicSources.add(osc);
+    osc.onended=()=>{musicSources.delete(osc);env.disconnect();filter.disconnect();osc.disconnect();};
+  }
+
+  function kick(start,level=.075){
+    const osc=audio.createOscillator(),env=audio.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(125,start);
+    osc.frequency.exponentialRampToValueAtTime(46,start+.13);
+    env.gain.setValueAtTime(.0001,start);env.gain.exponentialRampToValueAtTime(level,start+.006);
+    env.gain.exponentialRampToValueAtTime(.001,start+.19);
+    osc.connect(env);env.connect(musicBus);osc.start(start);osc.stop(start+.21);
+    musicSources.add(osc);
+    osc.onended=()=>{musicSources.delete(osc);env.disconnect();osc.disconnect();};
+  }
+
+  function shimmer(start,level=.018){
+    const osc=audio.createOscillator(),env=audio.createGain();
+    osc.type='triangle';osc.frequency.setValueAtTime(2800,start);
+    osc.frequency.exponentialRampToValueAtTime(1600,start+.065);
+    env.gain.setValueAtTime(.0001,start);env.gain.exponentialRampToValueAtTime(level,start+.004);
+    env.gain.exponentialRampToValueAtTime(.001,start+.075);
+    osc.connect(env);env.connect(musicBus);osc.start(start);osc.stop(start+.09);
+    musicSources.add(osc);
+    osc.onended=()=>{musicSources.delete(osc);env.disconnect();osc.disconnect();};
+  }
+
+  function stopMusicSources(){
+    for(const source of musicSources){try{source.stop();}catch{/* already ended */}}
+    musicSources.clear();
   }
 
   function schedule(){
@@ -66,6 +127,13 @@ export function makeAudio(musicEnabled=true, muted=false) {
         pluck(root+(step%8?7:0),next,beat*1.7,.17,musicBus,'sine');
       }
       if(step%8===4)pluck(phrase[step]-12,next+.09,beat*.85,.066,musicBus);
+      if(step%8===0){
+        const root=roots[Math.floor(step/8)];
+        pad(root, next, beat*3.8, .038);
+        pad(root+7, next, beat*3.8, .024);
+      }
+      if(step%2===0)kick(next,step%8===0?.092:.052);
+      else shimmer(next,.012);
       note++;next+=beat*.5;
       noteLog('midi');
     }
@@ -77,12 +145,15 @@ export function makeAudio(musicEnabled=true, muted=false) {
     const now=audio.currentTime;
     musicBus.gain.cancelScheduledValues(now);
     musicBus.gain.setTargetAtTime(playing?MUSIC_LEVEL:0,now,.02);
+    if(musicWet)musicWet.gain.setTargetAtTime(playing?.17:0,now,.015);
+    if(musicFeedback)musicFeedback.gain.setTargetAtTime(playing?.19:0,now,.015);
     if(playing){
       next=now+.03;
       schedule();
       timer=setInterval(schedule,65);
     }else{
       clearInterval(timer);timer=null;
+      stopMusicSources();
     }
   }
 
@@ -94,14 +165,21 @@ export function makeAudio(musicEnabled=true, muted=false) {
     const sample=samples.get(kind);
     if(sample){
       const source=audio.createBufferSource();
-      source.buffer=sample;source.connect(voiceBus);
+      const envelope=audio.createGain();
+      source.buffer=sample;source.connect(envelope);envelope.connect(voiceBus);
       const delayed=kind==='shout'?0:.28;
       if(kind==='shout'){
         for(const old of voices){try{old.stop();}catch{/* already ended */}}
         voices.clear();
       }
-      source.start(audio.currentTime+delayed);
-      voices.add(source);source.onended=()=>{voices.delete(source);source.disconnect();};
+      const when=audio.currentTime+delayed;
+      envelope.gain.setValueAtTime(.0001,when);
+      envelope.gain.exponentialRampToValueAtTime(1,when+.012);
+      envelope.gain.setValueAtTime(.9,when+Math.max(.02,sample.duration-.075));
+      envelope.gain.exponentialRampToValueAtTime(.0001,when+sample.duration);
+      source.start(when);
+      voices.add(source);
+      source.onended=()=>{voices.delete(source);source.disconnect();envelope.disconnect();};
     }else if(kind==='win'){
       const ending=new Audio(voiceURL(kind));
       ending.volume=volume;
@@ -129,14 +207,24 @@ export function makeAudio(musicEnabled=true, muted=false) {
         env.gain.linearRampToValueAtTime(.16,when+.035);
         env.gain.linearRampToValueAtTime(.11,when+length*.7);
         env.gain.linearRampToValueAtTime(0,when+length);
-        horn.connect(env);env.connect(master);
+        horn.connect(env);env.connect(fxBus);
         horn.start(when);horn.stop(when+length);
         horn.onended=()=>{horn.disconnect();env.disconnect();};
       }
+      [67,72,76,79,84].forEach((tone,i)=>pluck(tone,start+.12+i*.09,.55,.036,fxBus,'triangle'));
       return;
     }
-    const tones=kind==='dag'?[55,49]:kind==='win'?[67,72,76,79]:[69,74,81];
-    tones.forEach((tone,i)=>pluck(tone,start+.045*i,.25,.078,master,'sine'));
+    const tones=kind==='dag'?[55,49,43]:kind==='win'?[67,72,76,79,84]:[69,74,81,86];
+    tones.forEach((tone,i)=>pluck(tone,start+.045*i,kind==='dag'?.32:.25,.078,fxBus,kind==='dag'?'sawtooth':'sine'));
+    if(kind==='dag'){
+      const buzz=audio.createOscillator(),env=audio.createGain();
+      buzz.type='square';buzz.frequency.setValueAtTime(toHz(49),start);
+      buzz.frequency.exponentialRampToValueAtTime(toHz(32),start+.32);
+      env.gain.setValueAtTime(.0001,start);env.gain.exponentialRampToValueAtTime(.055,start+.01);
+      env.gain.exponentialRampToValueAtTime(.001,start+.34);
+      buzz.connect(env);env.connect(fxBus);buzz.start(start);buzz.stop(start+.36);
+      buzz.onended=()=>{buzz.disconnect();env.disconnect();};
+    }
   }
 
   return {unlock,speak,reward,

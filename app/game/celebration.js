@@ -1,14 +1,21 @@
 import { random } from './rules.js';
 
 const RINGS={
-  found:[{x:.50,y:.39,count:14,radius:.064,delay:0}],
+  found:[{x:.50,y:.39,count:22,radius:.104,delay:0}],
   patriot:[
-    {x:.27,y:.32,count:24,radius:.15,delay:0},
-    {x:.73,y:.31,count:26,radius:.16,delay:160},
-    {x:.50,y:.23,count:30,radius:.18,delay:340},
+    {x:.27,y:.32,count:30,radius:.17,delay:0},
+    {x:.73,y:.31,count:34,radius:.18,delay:180},
+    {x:.50,y:.23,count:40,radius:.21,delay:370},
   ],
 };
-const PATRIOT_COLORS=['#d95053','#fff0dc','#658fdf','#f4b765'];
+const PATRIOT_COLORS=['#e65359','#fff4dc','#6694ed','#f6bf68'];
+const FOUND_COLORS=['#e8ad54','#ffe7a6','#fff8e8','#d58e5e'];
+
+function rgba(hex,alpha){
+  const value=hex.slice(1);
+  const r=parseInt(value.slice(0,2),16),g=parseInt(value.slice(2,4),16),b=parseInt(value.slice(4,6),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
 
 export function makeCelebration(canvas,capture=false){
   const ctx=canvas?.getContext('2d');
@@ -19,8 +26,30 @@ export function makeCelebration(canvas,capture=false){
     cancelAnimationFrame(frame);
     clearTimeout(clearTimer);
     if(!canvas)return;
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    ctx.shadowBlur=0;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
     canvas.hidden=true;
     delete canvas.dataset.effect;
+  }
+
+  function drawParticle(x,y,angle,tail,size,color,alpha,glow=true){
+    ctx.globalAlpha=alpha;
+    ctx.strokeStyle=color;
+    ctx.lineWidth=Math.max(.8,size*.72);
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(x-Math.cos(angle)*tail,y-Math.sin(angle)*tail);
+    ctx.lineTo(x,y);
+    ctx.stroke();
+    if(glow){
+      ctx.shadowBlur=Math.max(3,size*4.5);
+      ctx.shadowColor=color;
+    }
+    ctx.fillStyle=color;
+    ctx.beginPath();ctx.arc(x,y,Math.max(.8,size*.72),0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
   }
 
   function play(kind,photo){
@@ -34,38 +63,77 @@ export function makeCelebration(canvas,capture=false){
     canvas.height=Math.max(1,Math.round(height*ratio));
     ctx.setTransform(ratio,0,0,ratio,0,0);
     const patriotic=kind==='patriot';
-    const lifetime=patriotic?1070:580;
+    const lifetime=patriotic?1420:760;
     const radius=Math.min(width,height);
     const rng=random((capture?1:++sequence)*0x5b0b);
-    const colors=patriotic?PATRIOT_COLORS:['#e5a951','#f9e2a9','#fff2d4'];
-    const bursts=RINGS[kind].map(burst=>({...burst, sparks:Array.from({length:burst.count},(_,i)=>({
-      angle:Math.PI*2*(i+rng()*.56)/burst.count,
-      reach:radius*burst.radius*(.54+rng()*.55),
-      size:1.2+rng()*1.7,
-      color:colors[i%colors.length],
-    }))}));
+    const colors=patriotic?PATRIOT_COLORS:FOUND_COLORS;
+    const bursts=RINGS[kind].map((burst,burstIndex)=>({...burst,
+      sparks:Array.from({length:burst.count},(_,i)=>({
+        angle:Math.PI*2*(i+rng()*.56)/burst.count,
+        reach:radius*burst.radius*(.62+rng()*.58),
+        size:1.15+rng()*2.1,
+        color:colors[(i+burstIndex)%colors.length],
+        wobble:(rng()-.5)*.12,
+        phase:rng()*Math.PI*2,
+      })),
+    }));
+    const confetti=patriotic?Array.from({length:34},()=>({
+      x:rng(),y:rng()*.44-.12,fall:.22+rng()*.78,
+      size:2+rng()*3,spin:rng()*Math.PI*2,color:colors[Math.floor(rng()*colors.length)],
+    })):[];
 
     function paint(elapsed,still){
       ctx.clearRect(0,0,width,height);
+      ctx.globalCompositeOperation='lighter';
       for(const burst of bursts){
-        const t=still?.58:(elapsed-burst.delay)/lifetime;
+        const t=still?.54:(elapsed-burst.delay)/lifetime;
         if(t<=0||t>=1)continue;
-        const progress=1-(1-t)**2;
-        ctx.globalAlpha=(1-t)*Math.min(1,t*9)*.92;
+        const originX=burst.x*width,originY=burst.y*height;
+        const launch=Math.min(1,t/.18);
+        if(!still && t<.23){
+          const shellY=height+(originY-height)*launch;
+          ctx.globalAlpha=(1-launch)*.85;
+          ctx.strokeStyle=rgba('#fff4d2',.72);
+          ctx.lineWidth=1.6;
+          ctx.shadowBlur=8;ctx.shadowColor='#ffe7a8';
+          ctx.beginPath();ctx.moveTo(originX,height);ctx.lineTo(originX,shellY);ctx.stroke();
+          ctx.fillStyle='#fff4d2';ctx.beginPath();ctx.arc(originX,shellY,2.2,0,Math.PI*2);ctx.fill();
+          ctx.shadowBlur=0;
+        }
+        const explosion=Math.max(0,Math.min(1,(t-.16)/.84));
+        if(explosion<=0)continue;
+        const ease=1-(1-explosion)**2;
+        const fade=(1-explosion)*Math.min(1,explosion*10);
+        const intensity=still?Math.max(.62,fade):fade;
+        if(explosion<.13){
+          ctx.globalAlpha=(1-explosion/.13)*.65;
+          ctx.fillStyle='#fff9df';ctx.shadowBlur=28;ctx.shadowColor='#ffe6a5';
+          ctx.beginPath();ctx.arc(originX,originY,8+explosion*40,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        }
         for(const spark of burst.sparks){
-          const x=burst.x*width+Math.cos(spark.angle)*spark.reach*progress;
-          const y=burst.y*height+Math.sin(spark.angle)*spark.reach*progress+radius*.042*t*t;
-          const tail=still?0:Math.max(0,1-t)*spark.size*4;
-          ctx.strokeStyle=spark.color;
-          ctx.lineWidth=spark.size;
-          ctx.lineCap='round';
-          ctx.beginPath();
-          ctx.moveTo(x-tail*Math.cos(spark.angle),y-tail*Math.sin(spark.angle));
-          ctx.lineTo(x+.25,y);
-          ctx.stroke();
+          const angle=spark.angle+spark.wobble*explosion;
+          const distance=spark.reach*ease;
+          const x=originX+Math.cos(angle)*distance;
+          const y=originY+Math.sin(angle)*distance+radius*.16*explosion*explosion;
+          const tail=still?spark.size*4:Math.max(0,1-explosion)*spark.size*6;
+          const twinkle=.72+.28*Math.sin((still?.7:elapsed/38)+spark.phase);
+          drawParticle(x,y,angle,tail,still?spark.size*1.18:spark.size,spark.color,intensity*twinkle);
+        }
+      }
+      if(confetti.length){
+        ctx.globalCompositeOperation='source-over';
+        const fall=still?.42:Math.min(1,elapsed/1050);
+        for(const piece of confetti){
+          const x=(piece.x+Math.sin(piece.spin+fall*5)*.018)*width;
+          const y=(piece.y+fall*piece.fall)*height;
+          ctx.globalAlpha=.72*(1-Math.max(0,fall-.82)/.18);
+          ctx.fillStyle=piece.color;
+          ctx.save();ctx.translate(x,y);ctx.rotate(piece.spin+fall*8);
+          ctx.fillRect(-piece.size*.5,-piece.size*.25,piece.size,piece.size*.5);ctx.restore();
         }
       }
       ctx.globalAlpha=1;
+      ctx.globalCompositeOperation='source-over';
     }
 
     if(photo){
@@ -74,7 +142,7 @@ export function makeCelebration(canvas,capture=false){
     }
     if(capture||motion.matches){
       paint(0,true);
-      if(!capture)clearTimer=setTimeout(clear,patriotic?1350:500);
+      if(!capture)clearTimer=setTimeout(clear,patriotic?1550:700);
       return;
     }
     const start=performance.now();

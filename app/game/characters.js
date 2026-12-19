@@ -6,19 +6,31 @@ import { addPatriotAccessories } from './patriot.js';
 
 export function catMaterials(low, shadow) {
   const fur=canvas(low?64:128,low?64:128);
+  const relief=canvas(fur.width,fur.height);
   const ctx=fur.getContext('2d');
+  const reliefCtx=relief.getContext('2d');
   const size=fur.width;
   const rng=random(491);
+  const reliefRng=random(492);
   ctx.fillStyle='#f3ece5';ctx.fillRect(0,0,size,size);
+  reliefCtx.fillStyle='#808080';reliefCtx.fillRect(0,0,size,size);
   for(let i=0;i<size*42;i++){
     ctx.strokeStyle=rng()<.58?'#fffdf0a0':'#8f82734d';
     ctx.lineWidth=.55+rng()*.6;
     const x=rng()*size,y=rng()*size;
     ctx.beginPath(); ctx.moveTo(x,y);ctx.lineTo(x+(rng()-.5)*3,y+1+rng()*4);ctx.stroke();
+    reliefCtx.strokeStyle=reliefRng()<.52?'#707070':'#969696';
+    reliefCtx.lineWidth=.5+reliefRng()*.65;
+    const rx=reliefRng()*size,ry=reliefRng()*size;
+    reliefCtx.beginPath();reliefCtx.moveTo(rx,ry);reliefCtx.lineTo(rx+(reliefRng()-.5)*3,ry+1+reliefRng()*4);reliefCtx.stroke();
   }
   const Material=low?T.MeshLambertMaterial:T.MeshStandardMaterial;
+  const furMap=texture(fur,!low);
   return {
-    fur: new Material({map:texture(fur,!low),vertexColors:true}),
+    fur: new Material(low?{map:furMap,vertexColors:true}: {
+      map:furMap,vertexColors:true,bumpMap:texture(relief,!low,T.NoColorSpace),bumpScale:.035,
+      roughness:.94,metalness:0,
+    }),
     solid: new Material({vertexColors:true}),
     shadow,
   };
