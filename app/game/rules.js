@@ -79,7 +79,7 @@ export class Run {
     this.lapAt = config.lap === 'off' ? 0 : Number.isInteger(config.lap)
       ? Math.max(2, config.lap) : config.lap === 'on' || lapChance < .20 ? 2+Math.floor(this.rng()*4) : 0;
     this.patriotAt = config.patriot === 'off' ? 0 : config.patriot === 'on'
-      ? 2 : this.rng() < PATRIOT_CHANCE ? 2+Math.floor(this.rng()*7) : 0;
+      ? 2 : this.mode === 'expert' ? 1+Math.floor(this.rng()*7) : this.rng() < PATRIOT_CHANCE ? 2+Math.floor(this.rng()*7) : 0;
     this.vacuumAt = config.roomba && this.rng() < .35 ? 3+Math.floor(this.rng()*5) : 0;
     this.score = 0;
     this.dags = 0;
